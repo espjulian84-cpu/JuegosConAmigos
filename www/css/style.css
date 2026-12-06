@@ -1129,3 +1129,8 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .sbcell { border-radius: 8px; }
 .sbtok.mini { width: 7.5%; border-width: 2px; font-size: clamp(.65rem, 3vw, .95rem); }
 .sbtok.mini.small { width: 5.2%; font-size: clamp(.5rem, 2.2vw, .7rem); }
+/* Sabelotodo: el turno no rellena el recuadro de color (taparía las estrellas de ese color); parpadea el borde */
+.sbplayers .pchip.turn { background: #fff !important; color: #222; border-color: var(--pc) !important; animation: sbturnblink 1s ease-in-out infinite; }
+.sbplayers .pchip.turn .pinfo { color: inherit; }
+@keyframes sbturnblink { 0%,100% { box-shadow: 0 0 0 3px var(--pc), 0 0 14px 4px color-mix(in srgb, var(--pc) 70%, transparent); } 50% { box-shadow: 0 0 0 1px var(--pc), 0 0 0 0 transparent; } }
+.sbplayers .sbstars { background: #fff; border-radius: 999px; padding: 2px 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }

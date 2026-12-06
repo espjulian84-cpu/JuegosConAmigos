@@ -246,7 +246,7 @@ export default {
     else if (myTurn) status = s.phase === 'roll' ? '👉 ¡Te toca! Tira el dado' : s.phase === 'move' ? '👉 Elige hacia dónde moverte' : s.phase === 'ask' ? '🤔 ¡Contesta!' : s.resultOk ? '✅ ¡Bien! Vuelves a tirar' : '❌ Fallaste';
     else status = `Turno de <b>${esc(ctx.players[s.turn])}</b>`;
     el.innerHTML = `
-      <div class="players">${chipsHTML(s, ctx, (i) => `<span class="sbstars">${starRow(i)}</span>`)}</div>
+      <div class="players sbplayers">${chipsHTML(s, ctx, (i) => `<span class="sbstars">${starRow(i)}</span>`)}</div>
       <div class="status">${status}</div>
       <div class="sbwrap"><div class="sbboard" style="--side:${side}">${sqHTML}<div class="sbmid">${s.phase === 'ask' || s.phase === 'result' ? '' : center}${legend}</div>${toks}</div>
       ${s.phase === 'ask' || s.phase === 'result' ? center.replace('class="sbq"', 'class="sbq over"') : ''}</div>
