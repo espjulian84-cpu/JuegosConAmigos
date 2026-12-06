@@ -1,6 +1,7 @@
 import { clone, fail, pushLog, esc, shuffle, PLAYER_COLORS } from '../util.js';
 import { chipsHTML, logHTML, norm, bestBy } from './common.js';
 import { DICT } from './stopwords.js';
+import { hasWord } from './dict.js';
 
 // ¡Stop! (el juego de papel y boli de toda la vida): sale una letra y hay que escribir una palabra
 // de cada categoría que empiece por ella. Quien termina antes grita ¡STOP!
@@ -25,6 +26,13 @@ export function isKnown(cat, w) {
   if (!set || !n) return false;
   return set.has(n) || (n.endsWith('s') && set.has(n.slice(0, -1))) || (n.endsWith('es') && set.has(n.slice(0, -2)));
 }
+// ¿Es una palabra que existe en español? (diccionario grande; no sabe de categorías)
+function isReal(w) {
+  const parts = norm(w).split(' ').filter(Boolean);
+  return parts.length > 0 && parts.every((x) => hasWord(x) === true);
+}
+// cómo se corrige cada respuesta: 'cat' = conocida de esa categoría, 'real' = existe, 'unk' = desconocida
+const kindOf = (s, cat, w, key) => (isKnown(cat, w) ? 'cat' : s.real && s.real[key] ? 'real' : 'unk');
 const humansBut = (s, k) => [...Array(s.n).keys()].filter((j) => j !== k && !(s.bots && s.bots[j]));
 const startsWith = (w, L) => norm(w).startsWith(norm(L));
 
@@ -53,7 +61,7 @@ function scoreRound(s) {
       // en el diccionario: vale salvo que la mayoría de las demás personas diga 👎
       // inventada o desconocida: no vale salvo que la mayoría de las demás personas diga 👍
       const judges = humansBut(s, k).length;
-      if (isKnown(cat, w)) { const no = (s.votes[`${k}-${ci}`] || []).length; if (judges && no > judges / 2) return null; }
+      if (kindOf(s, cat, w, `${k}-${ci}`) !== 'unk') { const no = (s.votes[`${k}-${ci}`] || []).length; if (judges && no > judges / 2) return null; }
       else { const yes = ((s.okv || {})[`${k}-${ci}`] || []).length; if (!judges || yes <= judges / 2) return null; }
       return norm(w);
     });
@@ -113,6 +121,9 @@ export default {
     };
     const toReview = () => {
       s.answers = s.answers.map((x) => x || s.cats.map(() => ''));
+      // quien hace de anfitrión mira el diccionario una vez y lo apunta, así todos ven lo mismo
+      s.real = {};
+      s.answers.forEach((ans, k) => ans.forEach((w, ci) => { if (w && isReal(w)) s.real[`${k}-${ci}`] = true; }));
       s.phase = 'review';
       s.timer = { id: `r${s.v}`, ms: 90000, action: { type: 'reviewEnd', round: s.round } };
       s.fx = { id: s.v, type: 'review' };
@@ -254,8 +265,9 @@ export default {
         const votes = (s.votes[key] || []), oks = ((s.okv || {})[key] || []);
         const p = res.detail[ci][k];
         const fits = w && startsWith(w, s.letter) && norm(w).length >= 2;
-        const known = fits && isKnown(c, w);
-        const tag = !w ? '' : !fits ? `<i class="sa-tag bad" title="No empieza por ${s.letter}">✖ ${s.letter}</i>` : known ? '<i class="sa-tag ok" title="Está en el diccionario">✅</i>' : '<i class="sa-tag unk" title="No está en el diccionario">❓</i>';
+        const kind = fits ? kindOf(s, c, w, key) : 'unk';
+        const known = fits && kind !== 'unk';
+        const tag = !w ? '' : !fits ? `<i class="sa-tag bad" title="No empieza por ${s.letter}">✖ ${s.letter}</i>` : kind === 'cat' ? '<i class="sa-tag ok" title="Está en el diccionario de la categoría">✅</i>' : kind === 'real' ? '<i class="sa-tag real" title="Existe en el diccionario; mirad si es de la categoría">📖</i>' : '<i class="sa-tag unk" title="No existe en el diccionario">❓</i>';
         const canVote = s.phase === 'review' && k !== me && fits && !s.over && ctx.mySeat != null;
         const btn = !canVote ? (known && votes.length ? `<i class="sa-v">👎${votes.length}</i>` : !known && oks.length ? `<i class="sa-v">👍${oks.length}</i>` : '')
           : known ? `<button class="sa-vote ${votes.includes(me) ? 'on' : ''}" data-vote="${key}">👎${votes.length || ''}</button>`
@@ -263,7 +275,7 @@ export default {
         return `<div class="stopans ${p ? 'ok' : 'no'}" style="--pc:${PLAYER_COLORS[k]}"><span class="sa-av">${ctx.avatar(k)}</span><b>${esc(w || '—')}</b>${tag}<i class="sa-pts">${p ? '+' + p : '0'}</i>${btn}</div>`;
       }).join('')}</div>`).join('');
     el.innerHTML = `${head}
-      <div class="status">${s.over ? (s.tie ? '🤝 ¡Empate!' : `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`) : '📝 Corrección: ✅ está en el diccionario · ❓ no la conozco (👍 si de verdad vale)'}</div>
+      <div class="status">${s.over ? (s.tie ? '🤝 ¡Empate!' : `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`) : '📝 Corrección: ✅ es de la categoría · 📖 la palabra existe (👎 si no es de la categoría) · ❓ no existe (👍 si de verdad vale)'}</div>
       ${s.phase === 'review' ? '<div class="timerbar" data-timer></div>' : ''}
       <div class="stopreview">${table}</div>
       <div class="stoptotal">Esta ronda: ${res.pts.map((p, k) => `<span style="color:${PLAYER_COLORS[k]}">${ctx.avatar(k)} +${p}</span>`).join(' ')}</div>

@@ -8,6 +8,10 @@ import domino, { canPlayAny } from '../www/js/games/domino.js';
 import oca from '../www/js/games/oca.js';
 import muros, { reach } from '../www/js/games/muros.js';
 import { GameError } from '../www/js/util.js';
+import { readFileSync } from 'node:fs';
+import { setDict, decodeDict } from '../www/js/games/dict.js';
+import { evaluate } from '../www/js/games/palabras.js';
+setDict(decodeDict(readFileSync(new URL('../www/data/palabras.txt', import.meta.url), 'utf8')));
 
 function step(g, s) {
   // los temporizadores (esconder cartas, tiempo agotado) los dispara "el sistema"
@@ -45,12 +49,22 @@ function play(g, n, teams, options) {
   throw new Error(`${g.id}: la partida no termina`);
 }
 
+// Letras cruzadas: reglas de colocación y diccionario
+{
+  const board = Array(225).fill(null);
+  const s = { size: 15, board };
+  assert.ok(!evaluate(s, [{ r: 0, c: 0, l: 'a' }, { r: 0, c: 1, l: 'l' }]).ok, 'la primera palabra pasa por el centro');
+  const ok = evaluate(s, [{ r: 7, c: 6, l: 'p' }, { r: 7, c: 7, l: 'a' }, { r: 7, c: 8, l: 'n' }]);
+  assert.ok(ok.ok && ok.score > 0, 'PAN en el centro vale');
+  assert.ok(!evaluate(s, [{ r: 7, c: 6, l: 'q' }, { r: 7, c: 7, l: 'x' }, { r: 7, c: 8, l: 'z' }]).ok, 'QXZ no existe');
+  assert.ok(!evaluate(s, [{ r: 7, c: 6, l: 'p' }, { r: 7, c: 8, l: 'n' }]).ok, 'sin huecos');
+}
 let total = 0;
 for (const g of GAMES) {
   const optSets = [{}];
   (g.options || []).forEach((op) => { if (op.type === 'choice') op.choices.forEach((c) => optSets.push({ [op.id]: c.v })); else optSets.push({ [op.id]: !op.def }); });
   for (let n = g.minPlayers; n <= g.maxPlayers; n++) {
-    const reps = g.realtime ? 3 : ({ ajedrez: 2, poker: 4, damas: 6, cuatro: 10, tres: 20, muros: 6 }[g.id] ?? 60);
+    const reps = g.realtime ? 3 : ({ ajedrez: 2, poker: 4, damas: 6, cuatro: 10, tres: 20, muros: 6, palabras: 2 }[g.id] ?? 60);
     for (let k = 0; k < reps; k++) { const s = play(g, n, null, optSets[k % optSets.length]); assert.ok(s.winner != null, `${g.id} sin ganador`); total++; }
   }
   if (g.teams) for (let k = 0; k < 60; k++) { play(g, 4, [0, 1, 0, 1], {}); total++; }

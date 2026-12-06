@@ -140,3 +140,5 @@ export function buildBoard(CELLS, SPECIAL) {
   out.push('</svg>');
   return out.join('');
 }
+
+export { BG, PROPS, E };
