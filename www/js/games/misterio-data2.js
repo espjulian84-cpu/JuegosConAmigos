@@ -5,35 +5,35 @@
 const R = (r, s, face, title) => ({ r, s, face, title });
 const ROLES_ROBO = [
   R('el vigilante nocturno', 'm', '💂', 'Sr.'), R('la conservadora', 'f', '👩‍🔬', 'Dra.'), R('el restaurador', 'm', '👨‍🎨', 'Sr.'), R('la agente de seguros', 'f', '👩‍💼', 'Srta.'),
-  R('el cerrajero', 'm', '👨‍🔧', 'Sr.'), R('la joyera', 'f', '💍', 'Sra.'), R('el coleccionista rival', 'm', '🧐', 'Sir'), R('la secretaria', 'f', '👩‍💻', 'Srta.'),
-  R('el electricista', 'm', '👷', 'Sr.'), R('la fotógrafa de prensa', 'f', '📸', 'Srta.'), R('el mayordomo', 'm', '🤵', 'Sr.'), R('la condesa arruinada', 'f', '👸', 'Condesa'),
-  R('el ladrón retirado', 'm', '🎩', 'Sr.'), R('la limpiadora', 'f', '🧹', 'Sra.'),
+  R('el cerrajero', 'm', '👨‍🔧', 'Sr.'), R('la joyera', 'f', '👩‍🦳', 'Sra.'), R('el coleccionista rival', 'm', '🧐', 'Sir'), R('la secretaria', 'f', '👩‍💻', 'Srta.'),
+  R('el electricista', 'm', '👷', 'Sr.'), R('la fotógrafa de prensa', 'f', '👩‍🦱', 'Srta.'), R('el mayordomo', 'm', '🤵', 'Sr.'), R('la condesa arruinada', 'f', '👸', 'Condesa'),
+  R('el ladrón retirado', 'm', '🧔', 'Sr.'), R('la limpiadora', 'f', '👵', 'Sra.'),
 ];
 const ROLES_CIRCO = [
-  R('el payaso triste', 'm', '🤡', 'Sr.'), R('la forzuda', 'f', '💪', 'Srta.'), R('el domador', 'm', '🦁', 'Sr.'), R('la adivina', 'f', '🔮', 'Madame'),
-  R('el mago', 'm', '🎩', 'Gran'), R('la contorsionista', 'f', '🤸‍♀️', 'Srta.'), R('el lanzador de cuchillos', 'm', '🗡️', 'Sr.'), R('la taquillera', 'f', '🎟️', 'Sra.'),
-  R('el mozo de cuadras', 'm', '🐴', 'Sr.'), R('la directora de pista', 'f', '🎪', 'Sra.'), R('el tragafuegos', 'm', '🔥', 'Sr.'), R('la trapecista', 'f', '🤹‍♀️', 'Srta.'),
+  R('el payaso triste', 'm', '🤡', 'Sr.'), R('la forzuda', 'f', '👩‍🦰', 'Srta.'), R('el domador', 'm', '🧔‍♂️', 'Sr.'), R('la adivina', 'f', '🧕', 'Madame'),
+  R('el mago', 'm', '🧔', 'Gran'), R('la contorsionista', 'f', '👩‍🦰', 'Srta.'), R('el lanzador de cuchillos', 'm', '👨‍🦱', 'Sr.'), R('la taquillera', 'f', '👩', 'Sra.'),
+  R('el mozo de cuadras', 'm', '👨‍🌾', 'Sr.'), R('la directora de pista', 'f', '👩‍💼', 'Sra.'), R('el tragafuegos', 'm', '👨‍🦲', 'Sr.'), R('la trapecista', 'f', '👱‍♀️', 'Srta.'),
 ];
 const ROLES_PUEBLO = [
-  R('el pescador', 'm', '🎣', 'Sr.'), R('la tabernera', 'f', '🍺', 'Sra.'), R('el farero', 'm', '🧔', 'Sr.'), R('la maestra', 'f', '👩‍🏫', 'Srta.'),
-  R('el alcalde', 'm', '🎖️', 'Sr.'), R('la viuda del capitán', 'f', '👵', 'Sra.'), R('el cura', 'm', '⛪', 'Padre'), R('la remendadora de redes', 'f', '🧶', 'Sra.'),
-  R('el contrabandista', 'm', '🏴‍☠️', 'Sr.'), R('la pintora forastera', 'f', '👩‍🎨', 'Srta.'), R('el médico del pueblo', 'm', '👨‍⚕️', 'Dr.'), R('la dueña de la conservera', 'f', '👩‍💼', 'Sra.'),
+  R('el pescador', 'm', '👨‍🦳', 'Sr.'), R('la tabernera', 'f', '👩‍🍳', 'Sra.'), R('el farero', 'm', '🧔', 'Sr.'), R('la maestra', 'f', '👩‍🏫', 'Srta.'),
+  R('el alcalde', 'm', '👴', 'Sr.'), R('la viuda del capitán', 'f', '👵', 'Sra.'), R('el cura', 'm', '👨‍🦳', 'Padre'), R('la remendadora de redes', 'f', '👵', 'Sra.'),
+  R('el contrabandista', 'm', '🥷', 'Sr.'), R('la pintora forastera', 'f', '👩‍🎨', 'Srta.'), R('el médico del pueblo', 'm', '👨‍⚕️', 'Dr.'), R('la dueña de la conservera', 'f', '👩‍💼', 'Sra.'),
 ];
 const ROLES_INTERNADO = [
   R('la directora', 'f', '👩‍🏫', 'Sra.'), R('el profesor de latín', 'm', '👨‍🏫', 'Profesor'), R('la cocinera', 'f', '👩‍🍳', 'Sra.'), R('el jardinero', 'm', '👨‍🌾', 'Sr.'),
-  R('la enfermera', 'f', '👩‍⚕️', 'Srta.'), R('el conserje', 'm', '🔑', 'Sr.'), R('la profesora de música', 'f', '🎻', 'Srta.'), R('el capellán', 'm', '⛪', 'Padre'),
-  R('la inspectora', 'f', '📋', 'Sra.'), R('el profesor de gimnasia', 'm', '🏃', 'Sr.'), R('la bibliotecaria', 'f', '📚', 'Srta.'), R('el antiguo alumno', 'm', '🧑‍🎓', 'Sr.'),
+  R('la enfermera', 'f', '👩‍⚕️', 'Srta.'), R('el conserje', 'm', '👨‍🔧', 'Sr.'), R('la profesora de música', 'f', '👩‍🎤', 'Srta.'), R('el capellán', 'm', '👨‍🦳', 'Padre'),
+  R('la inspectora', 'f', '👩‍💼', 'Sra.'), R('el profesor de gimnasia', 'm', '🧑', 'Sr.'), R('la bibliotecaria', 'f', '👩‍🦱', 'Srta.'), R('el antiguo alumno', 'm', '🧑‍🎓', 'Sr.'),
 ];
 const ROLES_FERIA = [
-  R('el feriante', 'm', '🎡', 'Sr.'), R('la vendedora de algodón de azúcar', 'f', '🍭', 'Sra.'), R('el hombre del tiro al blanco', 'm', '🎯', 'Sr.'), R('la pitonisa', 'f', '🔮', 'Madame'),
-  R('el organillero', 'm', '🎶', 'Sr.'), R('la fotógrafa ambulante', 'f', '📸', 'Srta.'), R('el mecánico de la noria', 'm', '🔧', 'Sr.'), R('la dueña de los ponis', 'f', '🐴', 'Sra.'),
-  R('el ilusionista', 'm', '🎩', 'Sr.'), R('la equilibrista', 'f', '🤸‍♀️', 'Srta.'), R('el guardia municipal', 'm', '👮', 'Agente'), R('la cantante de cabaret', 'f', '💃', 'Srta.'),
+  R('el feriante', 'm', '🧔', 'Sr.'), R('la vendedora de algodón de azúcar', 'f', '👩‍🍳', 'Sra.'), R('el hombre del tiro al blanco', 'm', '👨‍🦱', 'Sr.'), R('la pitonisa', 'f', '🧕', 'Madame'),
+  R('el organillero', 'm', '👴', 'Sr.'), R('la fotógrafa ambulante', 'f', '👩‍🦱', 'Srta.'), R('el mecánico de la noria', 'm', '👨‍🔧', 'Sr.'), R('la dueña de los ponis', 'f', '👨‍🌾', 'Sra.'),
+  R('el ilusionista', 'm', '🧔', 'Sr.'), R('la equilibrista', 'f', '👩‍🦰', 'Srta.'), R('el guardia municipal', 'm', '👮', 'Agente'), R('la cantante de cabaret', 'f', '💃', 'Srta.'),
 ];
 const ROLES_EXPED = [
-  R('la arqueóloga', 'f', '👩‍🔬', 'Dra.'), R('el fotógrafo', 'm', '📷', 'Sr.'), R('el guía local', 'm', '🧭', 'Sr.'), R('la dibujante', 'f', '👩‍🎨', 'Srta.'),
-  R('el médico de la expedición', 'm', '👨‍⚕️', 'Dr.'), R('la mecenas', 'f', '👒', 'Lady'), R('el capataz', 'm', '👷', 'Sr.'), R('la periodista', 'f', '👩‍💼', 'Srta.'),
-  R('el profesor rival', 'm', '🧐', 'Profesor'), R('la sobrina heredera', 'f', '👱‍♀️', 'Srta.'), R('el cocinero', 'm', '👨‍🍳', 'Sr.'), R('la geóloga', 'f', '⛏️', 'Dra.'),
-  R('el piloto', 'm', '👨‍✈️', 'Capitán'), R('la radiotelegrafista', 'f', '📻', 'Srta.'),
+  R('la arqueóloga', 'f', '👩‍🔬', 'Dra.'), R('el fotógrafo', 'm', '👨‍🦱', 'Sr.'), R('el guía local', 'm', '👳', 'Sr.'), R('la dibujante', 'f', '👩‍🎨', 'Srta.'),
+  R('el médico de la expedición', 'm', '👨‍⚕️', 'Dr.'), R('la mecenas', 'f', '👸', 'Lady'), R('el capataz', 'm', '👷', 'Sr.'), R('la periodista', 'f', '👩‍💼', 'Srta.'),
+  R('el profesor rival', 'm', '🧐', 'Profesor'), R('la sobrina heredera', 'f', '👱‍♀️', 'Srta.'), R('el cocinero', 'm', '👨‍🍳', 'Sr.'), R('la geóloga', 'f', '👩‍🔬', 'Dra.'),
+  R('el piloto', 'm', '👨‍✈️', 'Capitán'), R('la radiotelegrafista', 'f', '👩‍🦰', 'Srta.'),
 ];
 const V = (r, s, title) => ({ r, s, title });
 
@@ -81,7 +81,7 @@ export const THEMES_ROBO = {
   casino: {
     name: 'Casino de la Riviera', emoji: '🎰', year: 1931, music: 'golpe',
     intro: 'Noche de gala junto al mar. Entre fichas, champán y orquesta, alguien se ha llevado lo más valioso del casino sin que nadie lo viera.',
-    roles: [...ROLES_ROBO.slice(0, 8), R('el crupier', 'm', '🎲', 'Monsieur'), R('la cantante del casino', 'f', '💃', 'Mademoiselle'), R('el jugador arruinado', 'm', '🃏', 'Sr.'), R('la baronesa', 'f', '👸', 'Baronesa')],
+    roles: [...ROLES_ROBO.slice(0, 8), R('el crupier', 'm', '🤵', 'Monsieur'), R('la cantante del casino', 'f', '💃', 'Mademoiselle'), R('el jugador arruinado', 'm', '🧑‍🦱', 'Sr.'), R('la baronesa', 'f', '👸', 'Baronesa')],
     victims: [V('el dueño del casino', 'm', 'Monsieur'), V('la marajaní', 'f', 'Alteza'), V('el campeón de bacarrá', 'm', 'Conde')],
     items: ['la recaudación de la noche', 'el rubí del marajá', 'las fichas de oro de la mesa privada', 'el broche de diamantes'],
     places: [

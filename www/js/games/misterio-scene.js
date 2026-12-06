@@ -236,7 +236,7 @@ export function sceneLayers(place) {
 export function personSVG(p) {
   const c = p.coat || '#444';
   const skirt = p.s === 'f';
-  return `<svg viewBox="0 0 100 220" class="mfig"><ellipse cx="50" cy="214" rx="34" ry="6" fill="#000" opacity=".35"/>
+  return `<svg viewBox="0 78 100 142" class="mfig"><ellipse cx="50" cy="214" rx="34" ry="6" fill="#000" opacity=".35"/>
     ${skirt ? `<path d="M30 92 L12 205 H88 L70 92z" fill="${c}"/><path d="M30 92 L12 205 H88 L70 92z" fill="#000" opacity=".15" transform="translate(4 0)"/>` : `<rect x="34" y="150" width="13" height="58" fill="#1a1a1a"/><rect x="53" y="150" width="13" height="58" fill="#1a1a1a"/><path d="M28 92 L24 165 H76 L72 92z" fill="${c}"/>`}
     <path d="M28 92 Q50 78 72 92 L76 130 H24z" fill="${c}"/><path d="M50 86 L44 120 L50 128 L56 120z" fill="#f1e6d0"/>
     <rect x="16" y="94" width="12" height="62" rx="6" fill="${c}"/><rect x="72" y="94" width="12" height="62" rx="6" fill="${c}"/></svg>`;

@@ -1240,7 +1240,7 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .mobj.body::before { content: ''; position: absolute; bottom: 10px; left: 50%; width: 120px; height: 26px; transform: translateX(-50%); background: radial-gradient(ellipse, rgba(140,0,0,.75), transparent 70%); }
 .mperson { position: absolute; bottom: 14%; width: clamp(64px, 18vw, 96px); transform: translateX(-50%); border: 0; background: none; padding: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; font-family: inherit; animation: mbreath 3.4s ease-in-out infinite; }
 .mperson .mfig { width: 100%; height: auto; filter: drop-shadow(0 6px 6px rgba(0,0,0,.6)); }
-.mperson .mface { font-size: clamp(2rem, 9vw, 3rem); margin-bottom: -18%; position: relative; z-index: 1; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+.mperson .mface { font-size: clamp(2rem, 9vw, 3rem); line-height: 1; margin-bottom: -.32em; position: relative; z-index: 1; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
 .mperson small { font-size: .66rem; background: rgba(0,0,0,.65); color: #ffe2a0; padding: 1px 6px; border-radius: 6px; white-space: nowrap; margin-top: -4px; }
 .mperson.on small { background: #ffd43b; color: #222; }
 @keyframes mbreath { 50% { transform: translateX(-50%) translateY(-2px); } }
