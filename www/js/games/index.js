@@ -20,11 +20,12 @@ import dibuja from './dibuja.js';
 import ciudad from './ciudad.js';
 import escaleras from './escaleras.js';
 import palabras from './palabras.js';
+import misterio from './misterio.js';
 
 // Para añadir un juego nuevo: crea su archivo en esta carpeta (mismo formato) y añádelo aquí.
 // "cat" agrupa los juegos en el selector.
-export const GAME_CATS = [['mesa', '🎲 De mesa'], ['clasicos', '♟️ Clásicos'], ['cartas', '🃏 Cartas'], ['fiesta', '🎉 Fiesta y preguntas']];
-export const GAMES = [parchis, domino, oca, escaleras, ciudad, rumi, flota, muros, memoria, carrera, tres, cuatro, damas, ajedrez, brisca, mentiroso, poker, solitario, palabras, sabelotodo, stop, dibuja];
+export const GAME_CATS = [['mesa', '🎲 De mesa'], ['clasicos', '♟️ Clásicos'], ['cartas', '🃏 Cartas'], ['fiesta', '🎉 Fiesta y preguntas'], ['misterio', '🕵️ Misterio e investigación']];
+export const GAMES = [parchis, domino, oca, escaleras, ciudad, rumi, flota, muros, memoria, carrera, tres, cuatro, damas, ajedrez, brisca, mentiroso, poker, solitario, palabras, sabelotodo, stop, dibuja, misterio];
 parchis.teams = 'pairs4';
 domino.teams = 'pairs4';
 carrera.cat = 'fiesta';

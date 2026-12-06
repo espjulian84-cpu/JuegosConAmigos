@@ -741,6 +741,8 @@ function render() {
   else if (S.screen === 'connecting') app.innerHTML = `<div class="center-screen"><div class="spinner">🎲</div><p>Conectando…</p><button class="btn ghost" data-a="leave">Cancelar</button></div>`;
   else if (S.screen === 'lobby') app.innerHTML = lobbyHTML();
   else if (S.screen === 'game') renderGame(before);
+  // la música de fondo (juegos de misterio) solo suena dentro de la partida
+  if (S.screen !== 'game') sound.play('music:off');
   bind();
   renderModal();
   syncChatBar();

@@ -87,8 +87,83 @@ function engine(speed) {
 }
 function stopEngine() { if (eng) { try { eng.o.stop(); eng.o2.stop(); } catch {} eng = null; } }
 
+// ---------- música de fondo de suspense (para los juegos de misterio) ----------
+// Se compone sola: bajo grave, arpegio de caja de música y viento. Cambia un poco según el escenario.
+const PROG = [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59], [57, 60, 64], [55, 59, 62], [53, 57, 60], [52, 56, 59]]; // Lam Fa Rem Mi Lam Sol Fa Mi
+const MUSIC_STYLE = {
+  mansion: { bpm: 66, lead: 'triangle', wind: 0.018, tick: true },
+  tren: { bpm: 84, lead: 'square', wind: 0.012, chug: true },
+  opera: { bpm: 60, lead: 'sawtooth', wind: 0.008 },
+  barco: { bpm: 58, lead: 'sine', wind: 0.022 },
+  balneario: { bpm: 62, lead: 'triangle', wind: 0.03 },
+  final: { bpm: 54, lead: 'sine', wind: 0.012 },
+};
+let mus = null;
+const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function noiseBuf(a) {
+  const b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+function musicNote(a, out, freq, t, dur, type, vol, filt) {
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.04, dur / 4));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (filt) { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filt; o.connect(f); f.connect(g); } else o.connect(g);
+  g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+}
+function startMusic(style) {
+  const a = ac(); if (!a) return;
+  const st = MUSIC_STYLE[style] || MUSIC_STYLE.mansion;
+  const out = a.createGain(); out.gain.value = 0.0001; out.connect(a.destination);
+  out.gain.exponentialRampToValueAtTime(0.9, a.currentTime + 2.5);
+  // viento: ruido filtrado que sube y baja
+  const n = a.createBufferSource(); n.buffer = noiseBuf(a); n.loop = true;
+  const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500; nf.Q.value = 0.7;
+  const ng = a.createGain(); ng.gain.value = st.wind;
+  const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.07; lg.gain.value = 300; lfo.connect(lg); lg.connect(nf.frequency); lfo.start();
+  n.connect(nf); nf.connect(ng); ng.connect(out); n.start();
+  const m = { style, out, n, lfo, step: 0, next: a.currentTime + 0.3, timer: null, st };
+  const beat = 60 / st.bpm / 2; // corcheas
+  m.timer = setInterval(() => {
+    if (!ctx) return;
+    while (m.next < ctx.currentTime + 0.5) {
+      const t = m.next, i = m.step;
+      const bar = Math.floor(i / 8) % PROG.length, chord = PROG[bar], pos = i % 8;
+      if (!muted) {
+        if (pos === 0) { musicNote(ctx, out, mtof(chord[0] - 24), t, beat * 8, 'sine', 0.16); musicNote(ctx, out, mtof(chord[0] - 12), t, beat * 8, 'triangle', 0.05, 400); }
+        // arpegio de caja de música, con silencios para que respire
+        const arp = [0, 1, 2, 1, 0, 2, 1, 2][pos];
+        if ((i * 7 + bar) % 5 !== 0) musicNote(ctx, out, mtof(chord[arp] + 12 + (pos === 5 && bar % 2 ? 12 : 0)), t, beat * 1.8, st.lead, st.lead === 'sine' || st.lead === 'triangle' ? 0.045 : 0.018, 2200);
+        // melodía lenta cada dos compases
+        if (pos === 4 && bar % 2 === 1) musicNote(ctx, out, mtof(chord[(bar >> 1) % 3] + 24), t, beat * 4, 'sine', 0.03);
+        if (st.tick && pos % 2 === 0) musicNote(ctx, out, pos % 4 ? 1900 : 1500, t, 0.03, 'square', 0.006, 3000);
+        if (st.chug) musicNote(ctx, out, 70 + (pos % 2) * 20, t, 0.09, 'sawtooth', 0.02, 260);
+      }
+      m.step++; m.next += beat;
+    }
+  }, 120);
+  mus = m;
+}
+function stopMusic() {
+  if (!mus) return;
+  const m = mus; mus = null;
+  clearInterval(m.timer);
+  try { const t = ctx.currentTime; m.out.gain.cancelScheduledValues(t); m.out.gain.setValueAtTime(m.out.gain.value, t); m.out.gain.exponentialRampToValueAtTime(0.0001, t + 1.2); } catch {}
+  setTimeout(() => { try { m.n.stop(); m.lfo.stop(); m.out.disconnect(); } catch {} }, 1400);
+}
+// sound.play('music:mansion') la enciende (si ya suena ese estilo, no hace nada); 'music:off' la apaga
+function music(style) {
+  if (style === 'off' || !style) { stopMusic(); return; }
+  if (mus && mus.style === style) return;
+  stopMusic(); startMusic(style);
+}
+
 export function play(name) {
   if (name === 'stopEngine') { stopEngine(); return; }
+  if (name.startsWith('music:')) { try { music(name.slice(6)); } catch {} return; }
   if (muted) { stopEngine(); return; }
   if (name.startsWith('engine:')) { engine(+name.slice(7) || 0); return; }
   try { SOUNDS[name] && SOUNDS[name](); } catch {}
