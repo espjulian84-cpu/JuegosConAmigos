@@ -1,6 +1,7 @@
 import { clone, esc, fail } from '../util.js';
 import { generateCase, DIFF, START, rng } from './misterio-gen.js';
-import { THEMES, MOTIVES, SECRETS, TRAITS } from './misterio-data.js';
+import { THEMES, ALL_THEMES, MOTIVES, SECRETS, TRAITS } from './misterio-data.js';
+import { KINDS } from './misterio-kinds.js';
 import { sceneLayers, personSVG } from './misterio-scene.js';
 
 // Crimen en la niebla: aventura de investigación (1 o 2 detectives, cooperando).
@@ -10,6 +11,8 @@ import { sceneLayers, personSVG } from './misterio-scene.js';
 // motas de polvo flotando en la luz y tiempo atmosférico según el escenario
 const DUST = Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 90}%;animation-delay:-${(i * 1.7) % 9}s;animation-duration:${7 + (i % 5) * 2}s"></i>`).join('');
 const WEATHER = { mansion: 'rain', opera: 'rain', barco: 'rain', tren: 'snow', balneario: 'snow' };
+const KD = (s) => KINDS[s.kind || 'asesinato'];
+const TH = (s) => ALL_THEMES[s.theme] || {};
 const COST = { go: 10, search: 10, body: 15, ask: 5, observe: 10, show: 10 };
 const hhmm = (m) => { const t = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
@@ -37,7 +40,7 @@ const ENDINGS = {
   infraganti: { stars: 3, icon: '🚨', title: 'Atrapado in fraganti', good: true },
   amarga: { stars: 2, icon: '🕯️', title: 'Victoria amarga', good: true },
   sinmovil: { stars: 2, icon: '⚖️', title: 'Culpable… por los pelos', good: true },
-  sinarma: { stars: 2, icon: '🔍', title: 'Faltaba el arma', good: true },
+  sinarma: { stars: 2, icon: '🔍', title: 'Falló un detalle clave', good: true },
   absuelto: { stars: 1, icon: '🎩', title: 'Libre por falta de pruebas', good: false },
   secreto: { stars: 0, icon: '📰', title: 'Escándalo en los periódicos', good: false },
   inocente: { stars: 0, icon: '⛓️', title: 'Un inocente entre rejas', good: false },
@@ -46,25 +49,25 @@ const ENDINGS = {
   panico: { stars: 0, icon: '💀', title: 'El terror continúa', good: false },
 };
 function endingText(s, id, acc) {
-  const sec = s.sec, K = s.people[sec.killer], V = s.victim;
+  const sec = s.sec, K = s.people[sec.killer], V = s.victim, X = KD(s);
   const mv = MOTIVES.find((m) => m.id === sec.motive);
   const crime = placeName(s, s.crime);
   const A = acc != null ? s.people[acc] : null;
   const T = {
-    brillante: () => `Reúnes a todos en ${crime}. Pista a pista, desmontas la mentira de ${K.name}: el rastro, la coartada imposible, ${sec.weapon} escondido… ${K.name} se derrumba. La policía llega con el amanecer y se lleva a ${ao(K, 'un culpable', 'una culpable')} sin ninguna duda. Los periódicos hablarán de ti durante semanas.`,
-    confesion: () => `Pones las pruebas sobre la mesa, una detrás de otra. ${K.name} intenta sonreír, pero le tiembla la voz. «Sí… fui yo. ${cap(mv.why)}. No podía permitirlo». Una confesión completa antes de que nadie más saliera herido.`,
-    infraganti: () => `${K.name} saca ${sec.weapon.startsWith('veneno') ? 'un frasco' : 'un arma'} en la oscuridad y se abalanza… pero tu compañero de investigación estaba al acecho. Entre los dos ${ao(K, 'lo', 'la')} reducís en el suelo. ¡No hay mejor prueba que pillar ${ao(K, 'al asesino', 'a la asesina')} con las manos en la masa!`,
-    amarga: () => `Aciertas en todo y ${K.name} acaba entre rejas. Pero llegaste tarde para salvar a la segunda víctima… y eso te quitará el sueño muchas noches.`,
+    brillante: () => `Reúnes a todos en ${crime}. Pista a pista, desmontas la mentira de ${K.name}: el rastro, la coartada imposible, ${sec.weapon}… ${K.name} se derrumba. ${X.happy(V)}`,
+    confesion: () => `Pones las pruebas sobre la mesa, una detrás de otra. ${K.name} intenta sonreír, pero le tiembla la voz. «Sí… fui yo. ${cap(mv.why)}. No podía permitirlo». Una confesión completa antes de que nadie más saliera herido. ${X.happy(V)}`,
+    infraganti: () => `${K.name} se abalanza sobre ti en la oscuridad… pero tu compañero de investigación estaba al acecho. Entre los dos ${ao(K, 'lo', 'la')} reducís en el suelo. ¡No hay mejor prueba que pillar ${X.culpritA(K)} con las manos en la masa! ${X.happy(V)}`,
+    amarga: () => `Aciertas en todo y ${K.name} acaba entre rejas. Pero llegaste tarde para evitar ${X.loss}… y eso te quitará el sueño muchas noches.`,
     sinmovil: () => `El juez condena a ${K.name}, aunque tu explicación del motivo no convenció a nadie. El verdadero motivo salió después: ${mv.why}.`,
-    sinarma: () => `${K.name} es ${ao(K, 'el culpable', 'la culpable')} y el motivo era el correcto… pero señalaste un arma equivocada. Con una investigación tan coja, el juicio será largo y difícil.`,
-    absuelto: () => `Señalaste a ${K.name}, pero sin motivo ni arma, el abogado defensor destroza tu caso. ${K.name} sale del juzgado sonriendo… y te guiña un ojo. Sabes que fue ${ao(K, 'él', 'ella')}, y ${ao(K, 'él', 'ella')} sabe que lo sabes.`,
-    secreto: () => A ? `Acusas a ${A.name}. Al registrar sus cosas aparece su secreto: ${SECRETS.find((x) => x.id === sec.secret[acc]).text}. Escándalo en todos los periódicos… pero no era ${ao(A, 'el asesino', 'la asesina')}. Mientras tanto, ${K.name} desaparece sin dejar rastro.` : '',
+    sinarma: () => `${K.name} es ${ao(K, 'el culpable', 'la culpable')} y el motivo era el correcto… pero te equivocaste de ${X.tool}. Con una investigación tan coja, el juicio será largo y difícil.`,
+    absuelto: () => `Señalaste a ${K.name}, pero sin motivo ni ${X.tool}, el abogado defensor destroza tu caso. ${K.name} sale del juzgado sonriendo… y te guiña un ojo. Sabes que fue ${ao(K, 'él', 'ella')}, y ${ao(K, 'él', 'ella')} sabe que lo sabes.`,
+    secreto: () => A ? `Acusas a ${A.name}. Al registrar sus cosas aparece su secreto: ${SECRETS.find((x) => x.id === sec.secret[acc]).text}. Escándalo en todos los periódicos… pero no era ${X.culprit(A)}. Mientras tanto, ${K.name} desaparece sin dejar rastro.` : '',
     inocente: () => A ? `${A.name} es ${ao(A, 'detenido', 'detenida')} entre gritos de «¡Soy inocente!». Tenía razón. Meses después, una carta anónima llega a tu despacho: «Gracias por su ayuda, inspector. Firmado: ${K.first[0]}.» Era ${K.name}.` : '',
-    huida: () => `Sale el sol y la niebla se levanta. Cuando la policía por fin llega, falta alguien: ${K.name} ha huido durante la noche. Nunca más se supo de ${ao(K, 'él', 'ella')}.`,
-    emboscada: () => `Provocaste a ${K.name} a solas y de noche. Un error de principiante. Un golpe en la nuca… y todo se vuelve negro. Despiertas horas después: ${K.name} ha escapado.`,
-    panico: () => `Te equivocaste de culpable, y ya van dos muertes. Esa misma noche aparece una tercera víctima. El pánico se apodera de todos… y ${K.name} sigue suelto.`,
+    huida: () => `Sale el sol y la niebla se levanta. Cuando la policía por fin llega, falta alguien: ${K.name} ha huido durante la noche. Nunca más se supo de ${ao(K, 'él', 'ella')}.${X.escape(V)}`,
+    emboscada: () => `Provocaste a ${K.name} a solas y de noche. Un error de principiante. Un golpe en la nuca… y todo se vuelve negro. Despiertas horas después: ${K.name} ha escapado.${X.escape(V)}`,
+    panico: () => `Te equivocaste de culpable, y ${X.panic}. El pánico se apodera de todos… y ${K.name} sigue suelto.`,
   };
-  return T[id]();
+  return (X.fix || String)(T[id]());
 }
 
 // ---------- utilidades de pistas ----------
@@ -73,7 +76,7 @@ function addClue(s, c) {
   s.found.push({ id: c.id, icon: c.icon, kind: c.kind, title: c.title, text: c.text, who: c.who ?? null, trait: c.trait || null, val: c.val || null, weapon: c.weapon || null, motive: c.motive || null, old: !!c.old, place: c.place || s.loc });
   return true;
 }
-function say(s, who, text) { s.msg = { who, text, id: s.v }; }
+function say(s, who, text) { s.msg = { who, text: (KD(s).fix || String)(text), id: s.v }; }
 // contradicciones: cuando alguien dice estar en un sitio donde otro estaba y no le vio
 function checkContradictions(s) {
   const sec = s.sec;
@@ -95,17 +98,17 @@ function tick(s, mins) {
     const w = sec.witness;
     const asked = s.people[w].talk.vio;
     if (s.people[w].alive && (s.diff === 3 || !asked)) {
-      const W = s.people[w];
+      const W = s.people[w], X2 = KD(s).second;
       W.alive = false;
       s.second = { who: w, place: W.at };
       // nuevo rastro junto al segundo cuerpo
       const extra = Object.keys(TRAITS).find((k) => !sec.traceAttrs.includes(k) && TRAITS[k].trace[sec.traits[sec.killer][k]]);
       const pl = s.places.find((p) => p.id === W.at);
-      pl.objs.push({ id: `${W.at}:body2`, e: '🧍', label: `Cuerpo de ${W.name}`, x: 58, d: 2, body: true });
+      pl.objs.push({ id: `${W.at}:body2`, e: X2.e || (X2.dead ? '🧍' : '🤕'), label: X2.label(W), x: 58, d: 2, body: true, lying: X2.lying !== false });
       sec.objClue[`${W.at}:body2`] = 'body2';
-      sec.clues.body2 = { id: 'body2', icon: '🩸', kind: extra ? 'rastro' : 'cuerpo', title: `Segunda víctima: ${W.name}`, text: `${W.name} sabía algo… y le han hecho callar. ${extra ? TRAITS[extra].trace[sec.traits[sec.killer][extra]] + '.' : 'El asesino no dejó rastro.'}`, trait: extra || null, val: extra ? sec.traits[sec.killer][extra] : null, place: W.at };
-      s.fx = { id: s.v, type: 'bad', text: `💀 ¡Un grito en ${placeName(s, W.at)}! Han matado a ${W.name}`, emoji: '💀' };
-      s.notes.unshift(`💀 ${hhmm(s.time)} — ${W.name} aparece sin vida en ${placeName(s, W.at)}.`);
+      sec.clues.body2 = { id: 'body2', icon: X2.icon, kind: extra ? 'rastro' : 'cuerpo', title: X2.title(W), text: (KD(s).fix || String)(`${X2.text(W)} ${extra ? TRAITS[extra].trace[sec.traits[sec.killer][extra]] + '.' : 'No quedó ningún rastro.'}`), trait: extra || null, val: extra ? sec.traits[sec.killer][extra] : null, place: W.at };
+      s.fx = { id: s.v, type: 'bad', text: X2.banner(W, placeName(s, W.at)), emoji: X2.icon };
+      s.notes.unshift(`${X2.icon} ${hhmm(s.time)} — ${W.name} ${X2.note} en ${placeName(s, W.at)}.`);
     } else s.second = { who: null };
   }
   if (!s.over && s.time >= s.timeEnd) finish(s, 'huida', null);
@@ -118,39 +121,41 @@ function finish(s, id, acc, extra = {}) {
   s.fx = { id: s.v, type: ENDINGS[id].good ? 'win' : 'bad', text: ENDINGS[id].title, emoji: ENDINGS[id].icon };
 }
 
-export default {
-  id: 'misterio',
-  name: 'Crimen en la niebla',
-  icon: '🕵️',
-  color: '#3b2f5c',
+export function makeMystery(cfg) {
+  const X = KINDS[cfg.kind || 'asesinato'];
+  return {
+  id: cfg.id,
+  name: cfg.name,
+  icon: cfg.icon,
+  color: cfg.color,
   cat: 'misterio',
   minPlayers: 1,
   maxPlayers: 2,
   noFrenzy: true,
-  blurb: 'Aventura de investigación: un asesinato distinto en cada partida. Registra los escenarios, interroga a los testigos, caza sus mentiras y acusa antes del amanecer. 12 finales.',
+  blurb: cfg.blurb,
   options: [
-    { id: 'diff', label: '🎓 Dificultad', type: 'choice', def: 2, choices: [{ v: 1, label: '🟢 Aprendiz (más tiempo, 4 sospechosos)' }, { v: 2, label: '🟡 Inspector (5 sospechosos)' }, { v: 3, label: '🔴 Maestro (6 sospechosos, el asesino vuelve a matar)' }] },
-    { id: 'theme', label: '🗺️ Escenario', type: 'choice', def: 'azar', choices: [{ v: 'azar', label: '🎲 Sorpresa' }, ...Object.entries(THEMES).map(([k, t]) => ({ v: k, label: `${t.emoji} ${t.name}` }))] },
+    { id: 'diff', label: '🎓 Dificultad', type: 'choice', def: 2, choices: [{ v: 1, label: '🟢 Aprendiz (más tiempo, 4 sospechosos)' }, { v: 2, label: '🟡 Inspector (5 sospechosos)' }, { v: 3, label: `🔴 Maestro (6 sospechosos, ${X.diff3})` }] },
+    { id: 'theme', label: '🗺️ Escenario', type: 'choice', def: 'azar', choices: [{ v: 'azar', label: '🎲 Sorpresa' }, ...Object.entries(cfg.themes).map(([k, t]) => ({ v: k, label: `${t.emoji} ${t.name}` }))] },
   ],
   rules: `
-    <p>Se ha cometido un asesinato y tú eres quien investiga (o dos detectives cooperando, cada uno desde su móvil). <b>Cada partida es un caso nuevo</b>: escenario, víctima, sospechosos, mentiras y pistas cambian.</p>
+    <p>${cfg.rulesIntro}. Tú investigas (o dos detectives cooperando, cada uno desde su móvil). <b>Cada partida es un caso nuevo</b>: escenario, sospechosos, mentiras y pistas cambian.</p>
     <ul class="ruleicons">
-      <li><span>🕰️</span><b>El reloj</b> — todo gasta tiempo: moverte, registrar, preguntar… Al amanecer el asesino escapa.</li>
-      <li><span>🔎</span><b>Registra</b> — toca los objetos de cada escenario (desliza para ver todo el lugar). Examina el cadáver para saber cómo murió.</li>
-      <li><span>🗣️</span><b>Interroga</b> — pregunta dónde estaba cada uno a las 23:00, qué vio y qué relación tenía con la víctima.</li>
+      <li><span>🕰️</span><b>El reloj</b> — todo gasta tiempo: moverte, registrar, preguntar… Al amanecer ${X.culprit({})} escapa.</li>
+      <li><span>🔎</span><b>Registra</b> — toca los objetos de cada escenario (desliza para ver todo el lugar). Examina ${X.body.title.toLowerCase().replace('examen de', '').replace('lo que quedó allí', 'el lugar de los hechos').trim()} para saber qué pasó.</li>
+      <li><span>🗣️</span><b>Interroga</b> — pregunta dónde estaba cada uno a las 23:00, qué vio y qué relación tenía con el caso.</li>
       <li><span>⚠️</span><b>Contradicciones</b> — si alguien dice estar donde otro estaba y no le vio, ¡miente! Pero ojo: no todos los que mienten son culpables, algunos esconden otros secretos.</li>
       <li><span>🧐</span><b>Observa</b> — fíjate en sus rasgos (tabaco, calzado, perfume, pelo, heridas, mano) y compáralos con los rastros.</li>
-      <li><span>🗂️</span><b>Enseña pistas</b> — muéstraselas a un sospechoso: los inocentes con secretos confiesan. Al asesino, mejor no provocarle a solas y de noche…</li>
-      <li><span>⚖️</span><b>Acusa</b> — elige culpable, móvil y arma. Según lo que aciertes (y cuándo), hay <b>12 finales</b> diferentes.</li>
+      <li><span>🗂️</span><b>Enseña pistas</b> — muéstraselas a un sospechoso: los inocentes con secretos confiesan. ${X.culpritA({}).replace(/^a/, 'A')}, mejor no provocarle a solas y de noche…</li>
+      <li><span>⚖️</span><b>Acusa</b> — elige culpable, móvil y ${X.tool}. Según lo que aciertes (y cuándo), hay <b>12 finales</b> diferentes.</li>
     </ul>`,
 
   setup(n, opts = {}) {
     const o = opts.options || {};
     const diff = +o.diff || 2;
     const seed = (opts.seed ?? Math.floor(Math.random() * 2 ** 31)) >>> 0;
-    const c = generateCase(seed, diff, o.theme && o.theme !== 'azar' ? o.theme : null);
+    const c = generateCase(seed, diff, o.theme && o.theme !== 'azar' ? o.theme : null, { themes: cfg.themes, kind: cfg.kind });
     const s = {
-      n, v: 0, seed, diff, theme: c.theme, themeName: c.themeName, year: c.year, intro: c.intro, title: c.title,
+      n, v: 0, seed, diff, kind: c.kind, theme: c.theme, themeName: c.themeName, year: c.year, intro: c.intro, title: c.title,
       victim: c.victim, crime: c.crime, weapons: c.weapons,
       places: c.places.map((p) => ({ ...p, visited: p.id === c.crime, objs: p.objs.map((x) => ({ ...x, done: false })) })),
       people: c.people.map((p, i) => ({ ...p, at: c.now[i], alive: true, obs: null, talk: {}, cleared: false, nervous: 0, mark: 0 })),
@@ -175,7 +180,7 @@ export default {
     s.v++; s.fx = null; s.flash = null;
     if (s.over) fail('El caso está cerrado');
     const sec = s.sec;
-    if (a.type === 'start') { s.phase = 'play'; say(s, null, `Llegas a ${placeName(s, s.loc)}. El cuerpo de ${s.victim.name} sigue en el suelo. Son las ${hhmm(s.time)}: tienes hasta el amanecer.`); return s; }
+    if (a.type === 'start') { s.phase = 'play'; say(s, null, `Llegas a ${placeName(s, s.loc)}. ${KD(s).startTxt(s.victim)} Son las ${hhmm(s.time)}: tienes hasta el amanecer.`); return s; }
     if (s.phase !== 'play') fail('Primero abre el expediente');
     if (a.type === 'mark') { const p = s.people[a.p]; if (!p) fail('¿Quién?'); p.mark = (p.mark + 1) % 3; return s; }
     if (a.type === 'go') {
@@ -296,7 +301,7 @@ export default {
     if (a.type === 'accuse') {
       const i = a.p;
       if (!s.people[i]) fail('Elige a quién acusas');
-      if (!a.motive || !a.weapon) fail('Elige también el móvil y el arma');
+      if (!a.motive || !a.weapon) fail(`Elige también el móvil y ${KD(s).tool === 'arma' ? 'el arma' : KD(s).tool === 'método' ? 'el método' : 'la herramienta'}`);
       const K = sec.killer;
       const okM = a.motive === sec.motive, okW = a.weapon === sec.weapon;
       let id;
@@ -338,14 +343,14 @@ export default {
   botDelay: () => 2500,
 
   demo() {
-    const s = this.setup(1, { seed: 1234, options: { diff: 1, theme: 'mansion' } });
+    const s = this.setup(1, { seed: 1234, options: { diff: 1, theme: Object.keys(cfg.themes)[0] } });
     const body = `${s.crime}:body`;
     const other = s.places.find((p) => p.id !== s.crime);
     const who = s.people.findIndex((p) => p.at === other.id);
     const steps = [
       { say: 'Cada partida es un caso nuevo. Lees el expediente: víctima, lugar, sospechosos…', wait: 3500 },
-      { say: 'Empiezas en la escena del crimen.', seat: 0, a: { type: 'start' }, wait: 2500 },
-      { say: 'Toca los objetos para registrarlos. El cadáver te dice cómo murió.', seat: 0, a: { type: 'search', obj: body }, wait: 3500 },
+      { say: 'Empiezas en el lugar de los hechos.', seat: 0, a: { type: 'start' }, wait: 2500 },
+      { say: 'Toca los objetos para registrarlos. Empieza por el lugar de los hechos: te dice cómo se hizo.', seat: 0, a: { type: 'search', obj: body }, wait: 3500 },
       { say: 'Desde el mapa vas a otros lugares. Cada acción gasta tiempo del reloj.', seat: 0, a: { type: 'go', to: other.id }, wait: 3000 },
     ];
     if (who >= 0) steps.push({ say: 'Interroga a los sospechosos: ¿dónde estaba a las 23:00?', seat: 0, a: { type: 'ask', p: who, q: 'donde' }, wait: 4000 });
@@ -354,17 +359,18 @@ export default {
   },
 
   render(el, s, ctx) {
-    ctx.sound(s.over ? 'music:final' : `music:${s.theme}`);
+    ctx.sound(s.over ? 'music:final' : `music:${TH(s).music || s.theme}`);
     const ui = ctx.ui;
     const canAct = ctx.mySeat != null && !s.over;
     if (s.over) return renderEnd(el, s, ctx);
     if (s.phase === 'intro') return renderIntro(el, s, ctx, canAct);
     const pl = s.places.find((p) => p.id === s.loc);
     const L = sceneLayers(pl);
+    const wx = TH(s).weather || WEATHER[s.theme];
     const pct = Math.min(100, ((s.time - START) / (s.timeEnd - START)) * 100);
     const objs = pl.objs.map((o) => {
       const sc = [0.72, 0.86, 1][o.d], bottom = [40, 25, 8][o.d];
-      return `<button class="mobj d${o.d} ${o.done ? 'done' : ''} ${o.body ? 'body' : ''}" data-obj="${o.id}" style="left:${o.x}%;bottom:${bottom}%;--sc:${sc}"><span class="me">${o.body ? '' : o.e}</span>${o.body ? `<span class="mbody">${o.e}</span>` : ''}<small>${esc(o.label)}${o.done ? ' ✓' : ''}</small></button>`;
+      return `<button class="mobj d${o.d} ${o.done ? 'done' : ''} ${o.body && o.lying !== false ? 'body' : o.body ? 'evid' : ''}" data-obj="${o.id}" style="left:${o.x}%;bottom:${bottom}%;--sc:${sc}"><span class="me">${o.body && o.lying !== false ? '' : o.e}</span>${o.body && o.lying !== false ? `<span class="mbody">${o.e}</span>` : ''}<small>${esc(o.label)}${o.done ? ' ✓' : ''}</small></button>`;
     }).join('');
     const here = s.people.map((p, i) => i).filter((i) => personAt(s, i));
     const ppl = here.map((i, k) => {
@@ -377,7 +383,7 @@ export default {
     let panel = '';
     if (ui.mt != null && here.includes(ui.mt)) {
       const i = ui.mt, P = s.people[i];
-      const qs = [['donde', '📍 ¿Dónde estaba a las 23:00?'], ['vio', '👁️ ¿Vio u oyó algo raro?'], ['victima', '💬 ¿Qué relación tenía con la víctima?']];
+      const qs = [['donde', '📍 ¿Dónde estaba a las 23:00?'], ['vio', '👁️ ¿Vio u oyó algo raro?'], ['victima', KD(s).relQ]];
       panel = `<div class="mtalk"><div class="mthead"><span class="mtface">${P.face}</span><div><b>${esc(P.name)}</b><small>${esc(P.role)}${P.cleared ? ' · 🗝️ secreto confesado' : ''}</small></div><button class="mx" data-close>✖</button></div>
         <div class="mqs">${qs.map(([q, t]) => `<button class="mq ${P.talk[q] ? 'asked' : ''}" data-ask="${q}" ${canAct ? '' : 'disabled'}>${t}${P.talk[q] ? ' ✓' : ` <i>${COST.ask}′</i>`}</button>`).join('')}
         <button class="mq" data-observe ${canAct ? '' : 'disabled'}>🧐 Observar sus rasgos${P.obs ? ' ✓' : ` <i>${COST.observe}′</i>`}</button>
@@ -392,10 +398,10 @@ export default {
     el.innerHTML = `<div class="mgame">
       <div class="mhud"><div class="mclock"><b>🕰️ ${hhmm(s.time)}</b><div class="mbar"><i style="width:${pct}%"></i></div><small>🌅 ${hhmm(s.timeEnd)}</small></div>
         <button class="mbtn" data-book>📓 <b>${s.found.length}</b></button><button class="mbtn acc" data-accuse ${canAct ? '' : 'disabled'}>⚖️ Acusar</button></div>
-      <div class="mloc">${pl.out ? '🌙' : '🕯️'} ${esc(pl.name)}${pl.id === s.crime ? ' · <span class="mred">escena del crimen</span>' : ''}</div>
+      <div class="mloc">${pl.out ? '🌙' : '🕯️'} ${esc(pl.name)}${pl.id === s.crime ? ` · <span class="mred">${s.kind === 'asesinato' || !s.kind ? 'escena del crimen' : 'lugar de los hechos'}</span>` : ''}</div>
       <div class="mframe"><div class="mscene ${pl.out ? 'out' : ''}"><div class="mstage">
         <div class="mlayer mback">${L.back}</div><div class="mlayer mmid">${L.mid}</div>
-        ${ppl}${objs}<div class="mdust">${DUST}</div><div class="mfog"></div><div class="mfog f2"></div>${WEATHER[s.theme] && pl.out ? `<div class="mweather ${WEATHER[s.theme]}"></div>` : ''}<div class="mlayer mfront">${L.front}</div></div></div><div class="mgrade th-${s.theme}"></div>${s.theme === 'mansion' ? '<div class="mlightning"></div>' : ''}</div>
+        ${ppl}${objs}<div class="mdust">${DUST}</div><div class="mfog"></div><div class="mfog f2"></div>${wx && pl.out ? `<div class="mweather ${wx}"></div>` : ''}<div class="mlayer mfront">${L.front}</div></div></div><div class="mgrade th-${s.theme}"></div>${s.theme === 'mansion' ? '<div class="mlightning"></div>' : ''}</div>
       ${msg}${panel}</div>
       ${ui.book ? bookHTML(s, ctx) : ''}${ui.acc ? accuseHTML(s, ctx) : ''}`;
     // paralaje: el fondo se mueve más despacio que el primer plano
@@ -428,22 +434,29 @@ export default {
       if (o) { const r = o.getBoundingClientRect(); ctx.fx.sparkle(r.left + r.width / 2, r.top + r.height / 2, '#ffd43b', 22); ctx.fx.emojiRain(r.left + r.width / 2, r.top, f.icon, 3, { up: true, speed: 2.4, size: 26 }); }
     }
   },
-};
+  };
+}
+
+export default makeMystery({
+  id: 'misterio', name: 'Crimen en la niebla', icon: '🕵️', color: '#3b2f5c', kind: 'asesinato', themes: THEMES,
+  blurb: 'Aventura de investigación: un asesinato distinto en cada partida. Registra los escenarios, interroga a los testigos, caza sus mentiras y acusa antes del amanecer. 12 finales.',
+  rulesIntro: 'Se ha cometido un asesinato en la Inglaterra victoriana',
+});
 
 // ---------- pantallas ----------
 function renderIntro(el, s, ctx, canAct) {
-  const T = THEMES[s.theme];
+  const T = TH(s), X = KD(s);
   el.innerHTML = `<div class="mgame"><div class="mfile">
     <div class="mstamp">CONFIDENCIAL</div>
     <h2>📁 ${esc(s.title)}</h2>
     <p class="msub">${T.emoji} ${esc(s.themeName)} · ${s.year} · ${DIFF[s.diff].name}</p>
     <p class="mintro">${esc(s.intro)}</p>
-    <div class="mvictim"><span>⚰️</span><div><b>Víctima: ${esc(s.victim.name)}</b><small>${esc(s.victim.role)}. ${s.victim.s === 'f' ? 'Hallada' : 'Hallado'} sin vida en <b>${esc(placeName(s, s.crime))}</b>. Hora aproximada: 23:00.</small></div></div>
+    <div class="mvictim"><span>${X.victimIcon}</span><div><b>${X.victimTitle}: ${esc(s.victim.name)}</b><small>${esc(s.victim.role)}. ${X.found(s.victim)} <b>${esc(placeName(s, s.crime))}</b>. Hora aproximada: 23:00.</small></div></div>
     <h3>👥 Sospechosos</h3>
     <div class="msus">${s.people.map((p) => `<div class="msu" style="--c:${p.coat}"><span>${p.face}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div>`).join('')}</div>
-    <h3>🗡️ Posibles armas (faltan en la casa)</h3>
+    <h3>${X.toolsTitle}</h3>
     <p class="mweap">${s.weapons.map((w) => `<span>${esc(w)}</span>`).join('')}</p>
-    <p class="mintro small">🕰️ Son las ${hhmm(s.time)}. Al amanecer (${hhmm(s.timeEnd)}) llegará la policía… y el asesino aprovechará para escapar. ${s.n > 1 ? '🤝 Investigáis en equipo: cualquiera de los dos puede actuar.' : ''}</p>
+    <p class="mintro small">🕰️ Son las ${hhmm(s.time)}. Al amanecer (${hhmm(s.timeEnd)}) llegará la policía… y ${X.culprit({})} aprovechará para escapar. ${s.n > 1 ? '🤝 Investigáis en equipo: cualquiera de los dos puede actuar.' : ''}</p>
     ${canAct ? '<button class="btn big c2 pulse" data-start>🔎 Empezar la investigación</button>' : ''}
   </div></div>`;
   const b = el.querySelector('[data-start]'); if (b) b.onclick = () => ctx.send({ type: 'start' });
@@ -477,8 +490,8 @@ function bookHTML(s, ctx) {
   } else {
     const gone = new Set(s.found.filter((c) => c.kind === 'descarte').map((c) => c.weapon));
     const real = s.found.find((c) => c.kind === 'arma');
-    body = `<div class="mclue"><span>⚰️</span><div><b>${esc(s.victim.name)}</b><p>${esc(s.victim.role)}. Muerte hacia las 23:00 en ${esc(placeName(s, s.crime))}.</p></div></div>
-      <div class="mclue"><span>🗡️</span><div><b>Armas posibles</b><p>${s.weapons.map((w) => `<span class="mw ${gone.has(w) ? 'x' : ''} ${real && real.weapon === w ? 'ok' : ''}">${esc(w)}</span>`).join(' ')}</p></div></div>
+    body = `<div class="mclue"><span>${KD(s).victimIcon}</span><div><b>${esc(s.victim.name)}</b><p>${esc(s.victim.role)}. ${KD(s).when} en ${esc(placeName(s, s.crime))}.</p></div></div>
+      <div class="mclue"><span>${KD(s).toolIcon}</span><div><b>${KD(s).toolsTitle.replace(/^\S+ /, '')}</b><p>${s.weapons.map((w) => `<span class="mw ${gone.has(w) ? 'x' : ''} ${real && real.weapon === w ? 'ok' : ''}">${esc(w)}</span>`).join(' ')}</p></div></div>
       <div class="mclue"><span>📜</span><div><b>Diario</b>${s.notes.slice(0, 12).map((n) => `<p>${esc(n)}</p>`).join('') || '<p class="mdim">—</p>'}</div></div>`;
   }
   return `<div class="mover"><div class="mbook"><div class="mbtabs">${tabs.map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-btab="${k}">${t}</button>`).join('')}<button class="mx" data-bclose>✖</button></div><div class="mbbody">${body}</div></div></div>`;
@@ -489,7 +502,7 @@ function accuseHTML(s, ctx) {
     <p class="mdim">Cuidado: solo hay una oportunidad. Según lo que aciertes, el final será uno u otro.</p>
     <h4>¿Quién lo hizo?</h4><div class="mpick">${s.people.map((p, i) => `<button class="${A.p === i ? 'on' : ''}" data-ap="${i}"><span>${p.face}</span>${esc(p.name)}</button>`).join('')}</div>
     <h4>¿Por qué?</h4><div class="mpick">${MOTIVES.map((m) => `<button class="${A.m === m.id ? 'on' : ''}" data-am="${m.id}"><span>${m.icon}</span>${esc(m.name)}</button>`).join('')}</div>
-    <h4>¿Con qué?</h4><div class="mpick">${s.weapons.map((w) => `<button class="${A.w === w ? 'on' : ''}" data-aw="${esc(w)}">${esc(w)}</button>`).join('')}</div>
+    <h4>${KD(s).toolQ}</h4><div class="mpick">${s.weapons.map((w) => `<button class="${A.w === w ? 'on' : ''}" data-aw="${esc(w)}">${esc(w)}</button>`).join('')}</div>
     <button class="btn big c2" data-adone ${A.p != null && A.m && A.w ? '' : 'disabled'}>⚖️ ¡Acuso!</button></div></div></div>`;
 }
 function bindOverlays(el, s, ctx) {
@@ -516,7 +529,7 @@ function renderEnd(el, s, ctx) {
     <h2>${esc(E.title)}</h2>
     <p class="mstory">${esc(E.text)}</p>
     <div class="mtruth"><h3>📜 La verdad</h3>
-      <p><b>${K.face} ${esc(K.name)}</b> (${esc(K.role)}) mató a ${esc(s.victim.name)} en ${esc(placeName(s, s.crime))} con <b>${esc(sec.weapon)}</b>. Móvil: <b>${mv.icon} ${esc(mv.name)}</b> — ${esc(mv.why)}.</p>
+      <p><b>${K.face} ${esc(K.name)}</b> (${esc(K.role)}) ${esc(KD(s).did(s.victim))} en ${esc(placeName(s, s.crime))} con <b>${esc(sec.weapon)}</b>. Móvil: <b>${mv.icon} ${esc(mv.name)}</b> — ${esc((KD(s).fix || String)(mv.why))}.</p>
       <p>Dijo que estaba en ${esc(placeName(s, sec.claim[sec.killer]))}. Mentía.</p>${secrets}
       <p class="mdim">Pistas encontradas: ${s.found.length} · Hora final: ${hhmm(Math.min(s.time, s.timeEnd))}</p></div>
     <p class="mdim">Final ${Object.keys(ENDINGS).indexOf(E.id) + 1} de 12. ¿Los descubrirás todos?</p>

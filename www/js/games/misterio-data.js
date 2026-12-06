@@ -1,6 +1,9 @@
 // Datos de "Crimen en la niebla": escenarios, lugares, personajes, armas, móviles y rasgos.
 // Todo se combina al azar en cada partida, así que cada caso es distinto.
 
+import { THEMES_ROBO, THEMES_SECUESTRO, THEMES_EXPED } from './misterio-data2.js';
+export { THEMES_ROBO, THEMES_SECUESTRO, THEMES_EXPED };
+
 // ---------- escenarios ----------
 // Cada lugar: k = tipo de escena (dibujo), out = exterior, objs = objetos que se pueden registrar
 export const THEMES = {
@@ -176,3 +179,6 @@ export const CAUSE_TEXT = {
 
 // textos de ambiente al registrar sin encontrar nada
 export const NOTHING = ['Nada fuera de lo normal.', 'Polvo y telarañas. Nada útil.', 'Lo registras a fondo… nada.', 'Todo parece en su sitio.', 'Solo encuentras un botón suelto sin importancia.', 'Hay marcas viejas, de hace semanas. No sirven.', 'Un ratón sale corriendo. Nada más.', 'Encuentras una moneda antigua. Bonita, pero no es una pista.'];
+
+// todos los escenarios de todos los juegos de misterio (para buscar por id)
+export const ALL_THEMES = { ...THEMES, ...THEMES_ROBO, ...THEMES_SECUESTRO, ...THEMES_EXPED };

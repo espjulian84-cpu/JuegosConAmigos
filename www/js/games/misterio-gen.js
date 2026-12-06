@@ -1,7 +1,8 @@
 // Generador de casos de "Crimen en la niebla". Con una semilla crea un caso completo y resoluble:
 // víctima, sospechosos con rasgos, coartadas (verdaderas y falsas), secretos que despistan,
 // pistas escondidas por los escenarios y la solución.
-import { THEMES, SURNAMES, NAMES_M, NAMES_F, ROLES, VICTIMS, COAT, MOTIVES, SECRETS, TRAITS, WEAPON_KIND } from './misterio-data.js';
+import { THEMES, SURNAMES, NAMES_M, NAMES_F, ROLES, VICTIMS, COAT, MOTIVES, SECRETS, TRAITS } from './misterio-data.js';
+import { KINDS } from './misterio-kinds.js';
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -20,11 +21,13 @@ export const DIFF = {
 export const START = 30; // 00:30, media hora después del crimen (23:00 = -60)
 export const CRIME_AT = -60;
 
-export function generateCase(seed, diff = 2, themeId = null) {
+export function generateCase(seed, diff = 2, themeId = null, cfg = {}) {
   const R = rng(seed);
   const D = DIFF[diff] || DIFF[2];
-  const tid = themeId && THEMES[themeId] ? themeId : R.pick(Object.keys(THEMES));
-  const T = THEMES[tid];
+  const TH = cfg.themes || THEMES;
+  const kind = cfg.kind || 'asesinato', KD = KINDS[kind];
+  const tid = themeId && TH[themeId] ? themeId : R.pick(Object.keys(TH));
+  const T = TH[tid];
   // lugares
   const places = R.shuffle(T.places).slice(0, D.places).map((p) => ({ id: p.id, name: p.name, k: p.k, out: !!p.out, objs: [] }));
   const surnames = R.shuffle(SURNAMES);
@@ -37,11 +40,12 @@ export function generateCase(seed, diff = 2, themeId = null) {
     return { first, sur, name: `${title} ${sur}`, long: `${first} ${sur}` };
   };
   // víctima
-  const vt = R.pick(VICTIMS);
+  const vt = R.pick(T.victims || cfg.victims || VICTIMS);
   const vn = fullName(vt.s, vt.title);
-  const victim = { name: vn.name, long: vn.long, role: vt.r, s: vt.s };
+  let victim = { name: vn.name, long: vn.long, role: vt.r, s: vt.s };
+  if (kind === 'robo') { const it = R.pick(T.items); victim = { name: it, long: vn.long, role: `propiedad de ${vn.name}, ${vt.r}`, s: 'm', item: true }; }
   // sospechosos
-  const roles = R.shuffle(ROLES).slice(0, D.sus);
+  const roles = R.shuffle(T.roles || cfg.roles || ROLES).slice(0, D.sus);
   const coats = R.shuffle(COAT);
   const people = roles.map((ro, i) => {
     const nm = fullName(ro.s, ro.title);
@@ -83,7 +87,7 @@ export function generateCase(seed, diff = 2, themeId = null) {
   // arma
   const weapons = R.shuffle(T.weapons).slice(0, 6);
   const weapon = weapons[0];
-  const wkind = WEAPON_KIND(weapon);
+  const wkind = KD.examKind(weapon);
   // escena del crimen y dónde estaba cada uno a las 23:00
   const crime = R.pick(places.filter((p) => !p.out) .concat(places)).id;
   const others = places.filter((p) => p.id !== crime).map((p) => p.id);
@@ -130,8 +134,8 @@ export function generateCase(seed, diff = 2, themeId = null) {
   });
   const crimeP = places.find((p) => p.id === crime);
   // el cadáver (siempre en la escena del crimen, delante)
-  crimeP.objs.push({ id: `${crime}:body`, e: '🧍', label: `Cadáver de ${victim.name}`, x: 46, d: 2, body: true });
-  clues.body = { id: 'body', icon: '🩸', kind: 'cuerpo', title: 'Examen del cadáver', text: `Hora de la muerte: hacia las 23:00. ${wkind === 'veneno' ? 'Labios azulados y olor a almendras amargas: le envenenaron.' : wkind === 'asfixia' ? 'Marcas en el cuello: murió asfixiado.' : wkind === 'disparo' ? 'Una herida de bala en el pecho, a quemarropa.' : wkind === 'corte' ? 'Una herida profunda: arma blanca, con filo o punta.' : 'Un fuerte golpe en la cabeza con algo pesado.'}`, wkind };
+  crimeP.objs.push({ id: `${crime}:body`, e: KD.body.e, label: KD.body.label(victim), x: 46, d: 2, body: true, lying: KD.body.lying });
+  clues.body = { id: 'body', icon: KD.body.icon, kind: 'cuerpo', title: KD.body.title, text: `${KD.examPre} ${KD.exam[wkind]}`, wkind };
   objClue[`${crime}:body`] = 'body'; clues.body.place = crime;
   const freeObj = (pid) => { const l = placeObjs[pid].filter((o) => !objClue[o]); return l.length ? R.pick(l) : null; };
   const putClue = (pid, c) => { const o = freeObj(pid) || freeObj(R.pick(places.map((p) => p.id))); if (o) { objClue[o] = c.id; c.place = o.split(':')[0]; } clues[c.id] = c; };
@@ -141,9 +145,9 @@ export function generateCase(seed, diff = 2, themeId = null) {
     putClue(j === 0 ? crime : R() < 0.5 ? crime : R.pick(others), { id: `tr${j}`, icon: TRAITS[k].icon, kind: 'rastro', title: TRAITS[k].name, text: TRAITS[k].trace[val], trait: k, val });
   });
   // el arma de verdad, escondida en otro lugar, y armas limpias que descartan
-  putClue(R.pick(others), { id: 'arma', icon: '🗡️', kind: 'arma', title: 'El arma del crimen', text: `¡Aquí está! ${weapon[0].toUpperCase() + weapon.slice(1)}, escondido y con manchas de sangre.`, weapon });
+  putClue(R.pick(others), { id: 'arma', icon: KD.toolIcon, kind: 'arma', title: KD.toolTitle, text: KD.toolFound(weapon), weapon });
   R.shuffle(weapons.slice(1)).slice(0, diff === 1 ? 3 : 2).forEach((w, j) => {
-    putClue(R.pick(places.map((p) => p.id)), { id: `limpia${j}`, icon: '🔎', kind: 'descarte', title: 'Arma descartada', text: `Hallazgo: ${w}, sin rastro de sangre. No es el arma del crimen.`, weapon: w });
+    putClue(R.pick(places.map((p) => p.id)), { id: `limpia${j}`, icon: '🔎', kind: 'descarte', title: 'Arma descartada', text: KD.toolClean(w), weapon: w });
   });
   // documento del móvil de verdad
   const docPlace = (places.find((p) => ['study', 'bedroom', 'compartment', 'dressing', 'box'].includes(p.k)) || R.pick(places)).id;
@@ -159,9 +163,11 @@ export function generateCase(seed, diff = 2, themeId = null) {
     putClue(was[i], { id: `sec${k}`, icon: '🗝️', kind: 'secreto', title: 'Algo que alguien oculta', text: `${sc.ev} Lleva las iniciales «${people[i].first[0]}. ${people[i].name.split(' ').pop()[0]}.»`, who: i });
   });
 
+  const fx = KD.fix || ((x) => x);
+  for (const c of Object.values(clues)) { c.text = fx(c.text); c.title = fx(c.title); }
   return {
     theme: tid, themeName: T.name, year: T.year, intro: T.intro,
-    title: `El caso ${victim.long.split(' ').pop()}`,
+    title: kind === 'robo' ? `El robo de ${victim.name}` : kind === 'secuestro' ? `La desaparición de ${victim.long}` : `El caso ${victim.long.split(' ').pop()}`, kind,
     victim, crime, places, people, weapons: R.shuffle(weapons),
     sec: { killer, weapon, wkind, motive, traits, traceAttrs, was, claim, secret, motiveOf, witness, killerAlone, objClue, clues, secondAt: D.second ? START + Math.round(D.time * (D.second === 'slow' ? 0.62 : 0.5)) : null },
     now, timeEnd: START + D.time,

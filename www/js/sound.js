@@ -97,6 +97,10 @@ const MUSIC_STYLE = {
   barco: { bpm: 58, lead: 'sine', wind: 0.022 },
   balneario: { bpm: 62, lead: 'triangle', wind: 0.03 },
   final: { bpm: 54, lead: 'sine', wind: 0.012 },
+  golpe: { bpm: 96, lead: 'square', wind: 0.006, tick: true },
+  circo: { bpm: 104, lead: 'triangle', wind: 0.01, tick: true },
+  desierto: { bpm: 64, lead: 'sawtooth', wind: 0.035 },
+  selva: { bpm: 72, lead: 'triangle', wind: 0.02, chug: true },
 };
 let mus = null;
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);

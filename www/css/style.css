@@ -1348,3 +1348,22 @@ body[data-screen="game"]:has(.mgame) { background: radial-gradient(ellipse at to
 .mobj.body::after { display: none; }
 .mframe { position: relative; }
 .mframe .mgrade, .mframe .mlightning { inset: 3px; border-radius: 11px; }
+/* escenarios nuevos de misterio */
+.mscene .mwave { animation: mwave 4s ease-in-out infinite alternate; }
+@keyframes mwave { to { transform: translateX(30px); } }
+.mscene .mbeam { transform-origin: 1020px 135px; animation: mbeam 7s ease-in-out infinite; }
+@keyframes mbeam { 0%, 100% { opacity: .05; } 50% { opacity: .22; } }
+.mscene .maurora { animation: maurora 6s ease-in-out infinite alternate; }
+@keyframes maurora { to { opacity: .32; transform: translateY(12px); } }
+.mscene .mspin { animation: mspin 40s linear infinite; transform-box: view-box; }
+@keyframes mspin { to { transform: rotate(360deg); } }
+.mobj.evid .me { filter: drop-shadow(0 0 10px #ffd43b); }
+@media (prefers-reduced-motion: reduce) { .mscene .mwave, .mscene .mbeam, .mscene .maurora, .mscene .mspin { animation: none; } }
+.mgrade.th-museo, .mgrade.th-palacete { background: linear-gradient(rgba(255,220,160,.16), rgba(60,40,30,.28)); }
+.mgrade.th-banco { background: linear-gradient(rgba(160,200,220,.18), rgba(30,40,50,.3)); }
+.mgrade.th-casino { background: linear-gradient(rgba(255,140,200,.16), rgba(40,20,60,.3)); }
+.mgrade.th-circo, .mgrade.th-feria { background: linear-gradient(rgba(255,200,120,.16), rgba(80,20,40,.28)); }
+.mgrade.th-pueblo, .mgrade.th-faro { background: linear-gradient(rgba(130,170,200,.25), rgba(20,40,60,.32)); }
+.mgrade.th-internado, .mgrade.th-artico { background: linear-gradient(rgba(200,230,255,.24), rgba(60,90,130,.26)); }
+.mgrade.th-egipto { background: linear-gradient(rgba(255,190,120,.2), rgba(90,50,20,.28)); }
+.mgrade.th-selva { background: linear-gradient(rgba(140,220,140,.18), rgba(20,50,30,.32)); }
