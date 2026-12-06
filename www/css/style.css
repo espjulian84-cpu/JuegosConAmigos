@@ -1107,3 +1107,7 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .dbwrap.small { width: min(68vw, 340px); }
 .dbopts.four { grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .dbopts.four .dbopt { padding: 7px 2px; font-size: .74rem; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
+.sa-tag { font-style: normal; font-size: .8rem; border-radius: 999px; padding: 1px 6px; }
+.sa-tag.ok { background: #d3f9d8; } .sa-tag.unk { background: #fff3bf; } .sa-tag.bad { background: #ffe3e3; color: #c92a2a; font-weight: 800; }
+.sa-vote.ok { background: #e7f5ff; color: #1864ab; font-weight: 700; }
+.sa-vote.ok.on { background: #a5d8ff; }

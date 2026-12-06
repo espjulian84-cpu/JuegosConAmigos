@@ -377,7 +377,7 @@ function startGame() {
   r.teamsArr = teams;
   r.gameId = g.id;
   r.gameNo = (r.gameNo || 0) + 1;
-  r.state = g.setup(order.length, { teams, options: gameOptions(r, g), local: S.mode === 'local' });
+  r.state = g.setup(order.length, { teams, options: gameOptions(r, g), local: S.mode === 'local', bots: order.map((pid) => !!(r.players.find((p) => p.pid === pid) || {}).bot) });
   r.players.forEach(upsertFriend);
   broadcastRoom();
 }
@@ -392,7 +392,7 @@ function rematch() {
   const r = S.room;
   const g = getGame(r.gameId);
   r.gameNo++;
-  r.state = g.setup(r.seats.length, { teams: r.teamsArr, options: gameOptions(r, g), local: S.mode === 'local' });
+  r.state = g.setup(r.seats.length, { teams: r.teamsArr, options: gameOptions(r, g), local: S.mode === 'local', bots: r.seats.map((pid) => !!(r.players.find((p) => p.pid === pid) || {}).bot) });
   broadcastRoom();
 }
 function backToLobby() {

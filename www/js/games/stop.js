@@ -1,5 +1,6 @@
 import { clone, fail, pushLog, esc, shuffle, PLAYER_COLORS } from '../util.js';
 import { chipsHTML, logHTML, norm, bestBy } from './common.js';
+import { DICT } from './stopwords.js';
 
 // ¡Stop! (el juego de papel y boli de toda la vida): sale una letra y hay que escribir una palabra
 // de cada categoría que empiece por ella. Quien termina antes grita ¡STOP!
@@ -15,6 +16,16 @@ const CATS = {
   deporte: { label: '⚽ Deporte', words: 'atletismo baloncesto balonmano ciclismo dardos esquí esgrima fútbol golf hockey judo kárate lucha motociclismo natación pádel rugby surf tenis voleibol' },
 };
 const LETTERS = 'ABCDEFGHIJLMNOPRSTV'.split('');
+// palabras conocidas de cada categoría (diccionario grande + las de la máquina), normalizadas
+const KNOWN = Object.fromEntries(Object.keys(CATS).map((c) => [c, new Set([...CATS[c].words.split(' '), ...(DICT[c] || '').split(/\s+/)].filter(Boolean).map((w) => norm(w.replace(/_/g, ' '))))]));
+const WORDLIST = Object.fromEntries(Object.keys(CATS).map((c) => [c, [...new Set([...CATS[c].words.split(' '), ...(DICT[c] || '').split(/\s+/)].filter(Boolean).map((w) => w.replace(/_/g, ' ')))]]));
+// ¿Está en el diccionario? (acepta plurales: "gatos", "leones")
+export function isKnown(cat, w) {
+  const n = norm(w), set = KNOWN[cat];
+  if (!set || !n) return false;
+  return set.has(n) || (n.endsWith('s') && set.has(n.slice(0, -1))) || (n.endsWith('es') && set.has(n.slice(0, -2)));
+}
+const humansBut = (s, k) => [...Array(s.n).keys()].filter((j) => j !== k && !(s.bots && s.bots[j]));
 const startsWith = (w, L) => norm(w).startsWith(norm(L));
 
 function newRound(s) {
@@ -25,6 +36,7 @@ function newRound(s) {
   s.phase = 'write';
   s.answers = Array(s.n).fill(null);
   s.votes = {};
+  s.okv = {};
   s.ready = Array(s.n).fill(false);
   s.stopBy = null;
   s.writeStart = Date.now();
@@ -38,8 +50,11 @@ function scoreRound(s) {
     const valid = s.answers.map((ans, k) => {
       const w = ans && ans[ci];
       if (!w || !startsWith(w, s.letter) || norm(w).length < 2) return null;
-      const v = (s.votes[`${k}-${ci}`] || []).length;
-      if (v > (s.n - 1) / 2) return null;
+      // en el diccionario: vale salvo que la mayoría de las demás personas diga 👎
+      // inventada o desconocida: no vale salvo que la mayoría de las demás personas diga 👍
+      const judges = humansBut(s, k).length;
+      if (isKnown(cat, w)) { const no = (s.votes[`${k}-${ci}`] || []).length; if (judges && no > judges / 2) return null; }
+      else { const yes = ((s.okv || {})[`${k}-${ci}`] || []).length; if (!judges || yes <= judges / 2) return null; }
       return norm(w);
     });
     valid.forEach((w, k) => {
@@ -73,13 +88,14 @@ export default {
     <li>Escribe una palabra de cada categoría (nombre, animal, fruta…) que <b>empiece por esa letra</b>.</li>
     <li>Cuando las tengas todas, pulsa <b>¡STOP!</b>: los demás tienen 5 segundos para terminar. Si se acaba el tiempo, la ronda acaba igual.</li>
     <li>Puntos: <b>10</b> si nadie más la ha puesto, <b>5</b> si se repite, <b>20</b> si eres el único que ha puesto algo en esa categoría. Mal escrita o que no empiece por la letra: 0.</li>
-    <li>Al corregir, podéis tocar <b>👎</b> en una respuesta que no valga: si la mayoría vota en contra, no puntúa.</li>
+    <li>Al corregir, el juego <b>comprueba cada palabra en su diccionario</b>: ✅ si la conoce vale; ❓ si no la conoce (o te la has inventado) <b>no vale</b>, salvo que la mayoría de las demás personas la apruebe con <b>👍</b>.</li>
+    <li>También podéis tumbar con <b>👎</b> una palabra del diccionario que no venga a cuento. Las máquinas no votan ni aprueban inventos.</li>
     <li>Gana quien más puntos tenga al final.</li></ol>`,
 
   setup(n, opts = {}) {
     const o = opts.options || {};
     const keys = Object.keys(CATS);
-    const s = { n, totalRounds: o.rounds || 3, secs: o.secs || 90, cats: shuffle(keys.slice()).slice(0, 6), scores: Array(n).fill(0), round: 0, used: [], v: 0, log: ['¡Preparad los dedos!'] };
+    const s = { n, bots: (opts.bots || []).slice(0, n), okv: {}, totalRounds: o.rounds || 3, secs: o.secs || 90, cats: shuffle(keys.slice()).slice(0, 6), scores: Array(n).fill(0), round: 0, used: [], v: 0, log: ['¡Preparad los dedos!'] };
     newRound(s);
     return s;
   },
@@ -140,12 +156,13 @@ export default {
       if (s.phase === 'collect' && s.answers.every(Boolean)) toReview();
       return s;
     }
-    if (a.type === 'vote') {
+    if (a.type === 'vote' || a.type === 'approve') {
       if (s.phase !== 'review') fail('Ahora no se vota');
       const key = `${a.k}-${a.ci}`;
       if (a.k === seat) fail('No puedes votar tu propia respuesta');
-      const list = s.votes[key] || [];
-      s.votes[key] = list.includes(seat) ? list.filter((x) => x !== seat) : [...list, seat];
+      const box = a.type === 'vote' ? s.votes : (s.okv = s.okv || {});
+      const list = box[key] || [];
+      box[key] = list.includes(seat) ? list.filter((x) => x !== seat) : [...list, seat];
       return s;
     }
     if (a.type === 'ready') {
@@ -160,14 +177,14 @@ export default {
   bot(s, seat) {
     const answers = () => s.cats.map((c) => {
       if (Math.random() < 0.2) return '';
-      const opts = CATS[c].words.split(' ').filter((w) => startsWith(w, s.letter));
+      const opts = WORDLIST[c].filter((w) => startsWith(w, s.letter));
       return opts.length ? opts[(Math.random() * opts.length) | 0] : '';
     });
     if (s.phase === 'write') {
       // la máquina dice STOP cuando ha pasado buena parte del tiempo
       const elapsed = (Date.now() - (s.writeStart || 0)) / 1000;
       if (elapsed > s.secs * (0.55 + seat * 0.07) && Math.random() < 0.5) {
-        const full = s.cats.map((c) => { const o = CATS[c].words.split(' ').filter((w) => startsWith(w, s.letter)); return o[(Math.random() * o.length) | 0] || ''; });
+        const full = s.cats.map((c) => { const o = WORDLIST[c].filter((w) => startsWith(w, s.letter)); return o[(Math.random() * o.length) | 0] || ''; });
         if (full.every(Boolean)) return { type: 'stop', answers: full };
       }
       if (!s.writeStart) return { type: 'submit', answers: answers() }; // (simulaciones)
@@ -233,19 +250,27 @@ export default {
       <div class="stopcat"><div class="stopcatname">${CATS[c].label}</div>
       ${s.answers.map((ans, k) => {
         const w = ans ? ans[ci] : '';
-        const votes = (s.votes[`${k}-${ci}`] || []);
+        const key = `${k}-${ci}`;
+        const votes = (s.votes[key] || []), oks = ((s.okv || {})[key] || []);
         const p = res.detail[ci][k];
-        return `<div class="stopans ${p ? 'ok' : 'no'}" style="--pc:${PLAYER_COLORS[k]}"><span class="sa-av">${ctx.avatar(k)}</span><b>${esc(w || '—')}</b><i class="sa-pts">${p ? '+' + p : '0'}</i>
-          ${s.phase === 'review' && k !== me && w && !s.over ? `<button class="sa-vote ${votes.includes(me) ? 'on' : ''}" data-vote="${k}-${ci}">👎${votes.length ? votes.length : ''}</button>` : votes.length ? `<i class="sa-v">👎${votes.length}</i>` : ''}</div>`;
+        const fits = w && startsWith(w, s.letter) && norm(w).length >= 2;
+        const known = fits && isKnown(c, w);
+        const tag = !w ? '' : !fits ? `<i class="sa-tag bad" title="No empieza por ${s.letter}">✖ ${s.letter}</i>` : known ? '<i class="sa-tag ok" title="Está en el diccionario">✅</i>' : '<i class="sa-tag unk" title="No está en el diccionario">❓</i>';
+        const canVote = s.phase === 'review' && k !== me && fits && !s.over && ctx.mySeat != null;
+        const btn = !canVote ? (known && votes.length ? `<i class="sa-v">👎${votes.length}</i>` : !known && oks.length ? `<i class="sa-v">👍${oks.length}</i>` : '')
+          : known ? `<button class="sa-vote ${votes.includes(me) ? 'on' : ''}" data-vote="${key}">👎${votes.length || ''}</button>`
+          : `<button class="sa-vote ok ${oks.includes(me) ? 'on' : ''}" data-approve="${key}">👍 ¿Vale?${oks.length ? ' ' + oks.length : ''}</button>`;
+        return `<div class="stopans ${p ? 'ok' : 'no'}" style="--pc:${PLAYER_COLORS[k]}"><span class="sa-av">${ctx.avatar(k)}</span><b>${esc(w || '—')}</b>${tag}<i class="sa-pts">${p ? '+' + p : '0'}</i>${btn}</div>`;
       }).join('')}</div>`).join('');
     el.innerHTML = `${head}
-      <div class="status">${s.over ? (s.tie ? '🤝 ¡Empate!' : `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`) : '📝 Corrección: 👎 en lo que no valga'}</div>
+      <div class="status">${s.over ? (s.tie ? '🤝 ¡Empate!' : `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`) : '📝 Corrección: ✅ está en el diccionario · ❓ no la conozco (👍 si de verdad vale)'}</div>
       ${s.phase === 'review' ? '<div class="timerbar" data-timer></div>' : ''}
       <div class="stopreview">${table}</div>
       <div class="stoptotal">Esta ronda: ${res.pts.map((p, k) => `<span style="color:${PLAYER_COLORS[k]}">${ctx.avatar(k)} +${p}</span>`).join(' ')}</div>
       ${s.phase === 'review' && !s.ready[me] && ctx.mySeat != null ? '<button class="btn big c2 pulse" data-ready>✅ ¡Listo! Siguiente</button>' : s.phase === 'review' ? '<p class="hint light center">Esperando a los demás…</p>' : ''}
       ${logHTML(s, ctx, 1)}`;
     el.querySelectorAll('[data-vote]').forEach((b) => b.onclick = () => { const [k, ci] = b.dataset.vote.split('-').map(Number); ctx.send({ type: 'vote', k, ci }); });
+    el.querySelectorAll('[data-approve]').forEach((b) => b.onclick = () => { const [k, ci] = b.dataset.approve.split('-').map(Number); ctx.send({ type: 'approve', k, ci }); });
     const rd = el.querySelector('[data-ready]'); if (rd) rd.onclick = () => ctx.send({ type: 'ready' });
   },
 
