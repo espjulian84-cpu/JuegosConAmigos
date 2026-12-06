@@ -135,12 +135,13 @@ export function makeMystery(cfg) {
   blurb: cfg.blurb,
   options: [
     { id: 'diff', label: '🎓 Dificultad', type: 'choice', def: 2, choices: [{ v: 1, label: '🟢 Aprendiz (más tiempo, 4 sospechosos)' }, { v: 2, label: '🟡 Inspector (5 sospechosos)' }, { v: 3, label: `🔴 Maestro (6 sospechosos, ${X.diff3})` }] },
+    { id: 'reloj', label: '🕰️ Reloj', type: 'choice', def: 'normal', choices: [{ v: 'calma', label: '🧘 Sin prisa (el reloj no corre en tu contra)' }, { v: 'normal', label: '🙂 Normal (tiempo de sobra)' }, { v: 'reto', label: '⏱️ Contrarreloj (poco tiempo)' }] },
     { id: 'theme', label: '🗺️ Escenario', type: 'choice', def: 'azar', choices: [{ v: 'azar', label: '🎲 Sorpresa' }, ...Object.entries(cfg.themes).map(([k, t]) => ({ v: k, label: `${t.emoji} ${t.name}` }))] },
   ],
   rules: `
     <p>${cfg.rulesIntro}. Tú investigas (o dos detectives cooperando, cada uno desde su móvil). <b>Cada partida es un caso nuevo</b>: escenario, sospechosos, mentiras y pistas cambian.</p>
     <ul class="ruleicons">
-      <li><span>🕰️</span><b>El reloj</b> — todo gasta tiempo: moverte, registrar, preguntar… Al amanecer ${X.culprit({})} escapa.</li>
+      <li><span>🕰️</span><b>El reloj</b> — todo gasta tiempo: moverte, registrar, preguntar… Si se acaba, ${X.culprit({})} escapa. Al empezar eliges: <b>sin prisa</b>, <b>normal</b> (tiempo de sobra) o <b>contrarreloj</b>.</li>
       <li><span>🔎</span><b>Registra</b> — toca los objetos de cada escenario (desliza para ver todo el lugar). Examina ${X.body.title.toLowerCase().replace('examen de', '').replace('lo que quedó allí', 'el lugar de los hechos').trim()} para saber qué pasó.</li>
       <li><span>🗣️</span><b>Interroga</b> — pregunta dónde estaba cada uno a las 23:00, qué vio y qué relación tenía con el caso.</li>
       <li><span>⚠️</span><b>Contradicciones</b> — si alguien dice estar donde otro estaba y no le vio, ¡miente! Pero ojo: no todos los que mienten son culpables, algunos esconden otros secretos.</li>
@@ -162,6 +163,12 @@ export function makeMystery(cfg) {
       loc: c.crime, time: START, timeEnd: c.timeEnd, phase: 'intro', found: [], notes: [], msg: null, flash: null, second: null,
       sec: c.sec, log: [],
     };
+    // reloj: 'normal' da casi el doble de tiempo; 'calma' quita el límite
+    const reloj = o.reloj || 'normal';
+    const mult = reloj === 'reto' ? 1 : 1.8;
+    s.timeEnd = reloj === 'calma' ? START + 100000 : START + Math.round((c.timeEnd - START) * mult);
+    s.calm = reloj === 'calma';
+    if (s.sec.secondAt) s.sec.secondAt = START + Math.round((s.sec.secondAt - START) * (reloj === 'reto' ? 1 : 1.8));
     return s;
   },
   turnOf: () => null,
@@ -180,7 +187,7 @@ export function makeMystery(cfg) {
     s.v++; s.fx = null; s.flash = null;
     if (s.over) fail('El caso está cerrado');
     const sec = s.sec;
-    if (a.type === 'start') { s.phase = 'play'; say(s, null, `Llegas a ${placeName(s, s.loc)}. ${KD(s).startTxt(s.victim)} Son las ${hhmm(s.time)}: tienes hasta el amanecer.`); return s; }
+    if (a.type === 'start') { s.phase = 'play'; say(s, null, `Llegas a ${placeName(s, s.loc)}. ${KD(s).startTxt(s.victim)} Son las ${hhmm(s.time)}${s.calm ? ': tómate el tiempo que necesites.' : ': tienes hasta las ' + hhmm(s.timeEnd) + '.'}`); return s; }
     if (s.phase !== 'play') fail('Primero abre el expediente');
     if (a.type === 'mark') { const p = s.people[a.p]; if (!p) fail('¿Quién?'); p.mark = (p.mark + 1) % 3; return s; }
     if (a.type === 'go') {
@@ -396,7 +403,7 @@ export function makeMystery(cfg) {
       }).join('')}</div><p class="mhint">🚶 Moverse: ${COST.go}′ · 🔎 Registrar: ${COST.search}′ · ↔️ Desliza el escenario para verlo entero</p>`;
     }
     el.innerHTML = `<div class="mgame">
-      <div class="mhud"><div class="mclock"><b>🕰️ ${hhmm(s.time)}</b><div class="mbar"><i style="width:${pct}%"></i></div><small>🌅 ${hhmm(s.timeEnd)}</small></div>
+      <div class="mhud"><div class="mclock"><b>🕰️ ${hhmm(s.time)}</b><div class="mbar"><i style="width:${pct}%"></i></div><small>${s.calm ? '🧘 sin prisa' : `🚓 ${hhmm(s.timeEnd)}`}</small></div>
         <button class="mbtn" data-book>📓 <b>${s.found.length}</b></button><button class="mbtn acc" data-accuse ${canAct ? '' : 'disabled'}>⚖️ Acusar</button></div>
       <div class="mloc">${pl.out ? '🌙' : '🕯️'} ${esc(pl.name)}${pl.id === s.crime ? ` · <span class="mred">${s.kind === 'asesinato' || !s.kind ? 'escena del crimen' : 'lugar de los hechos'}</span>` : ''}</div>
       <div class="mframe"><div class="mscene ${pl.out ? 'out' : ''}"><div class="mstage">
@@ -456,7 +463,7 @@ function renderIntro(el, s, ctx, canAct) {
     <div class="msus">${s.people.map((p) => `<div class="msu" style="--c:${p.coat}"><span>${p.face}</span><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div>`).join('')}</div>
     <h3>${X.toolsTitle}</h3>
     <p class="mweap">${s.weapons.map((w) => `<span>${esc(w)}</span>`).join('')}</p>
-    <p class="mintro small">🕰️ Son las ${hhmm(s.time)}. Al amanecer (${hhmm(s.timeEnd)}) llegará la policía… y ${X.culprit({})} aprovechará para escapar. ${s.n > 1 ? '🤝 Investigáis en equipo: cualquiera de los dos puede actuar.' : ''}</p>
+    <p class="mintro small">🕰️ Son las ${hhmm(s.time)}. ${s.calm ? 'Sin prisa: el reloj solo cuenta cuánto tardas, nadie va a escapar.' : `A las ${hhmm(s.timeEnd)} llegará la policía… y ${X.culprit({})} aprovechará para escapar si no lo has resuelto.`} ${s.n > 1 ? '🤝 Investigáis en equipo: cualquiera de los dos puede actuar.' : ''}</p>
     ${canAct ? '<button class="btn big c2 pulse" data-start>🔎 Empezar la investigación</button>' : ''}
   </div></div>`;
   const b = el.querySelector('[data-start]'); if (b) b.onclick = () => ctx.send({ type: 'start' });
@@ -531,7 +538,7 @@ function renderEnd(el, s, ctx) {
     <div class="mtruth"><h3>📜 La verdad</h3>
       <p><b>${K.face} ${esc(K.name)}</b> (${esc(K.role)}) ${esc(KD(s).did(s.victim))} en ${esc(placeName(s, s.crime))} con <b>${esc(sec.weapon)}</b>. Móvil: <b>${mv.icon} ${esc(mv.name)}</b> — ${esc((KD(s).fix || String)(mv.why))}.</p>
       <p>Dijo que estaba en ${esc(placeName(s, sec.claim[sec.killer]))}. Mentía.</p>${secrets}
-      <p class="mdim">Pistas encontradas: ${s.found.length} · Hora final: ${hhmm(Math.min(s.time, s.timeEnd))}</p></div>
+      <p class="mdim">Pistas encontradas: ${s.found.length} · Hora final: ${hhmm(Math.min(s.time, s.timeEnd))}${s.calm ? ' (sin prisa)' : ''}</p></div>
     <p class="mdim">Final ${Object.keys(ENDINGS).indexOf(E.id) + 1} de 12. ¿Los descubrirás todos?</p>
   </div></div>`;
 }
