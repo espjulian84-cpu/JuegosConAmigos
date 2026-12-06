@@ -324,12 +324,14 @@ export default {
     const myTurn = !s.over && me === s.turn;
     const ui = ctx.ui;
     const rack = me != null && s.racks[me] ? s.racks[me].filter(Boolean) : [];
+    const canPlan = !s.over && rack.length > 0; // se puede ir probando aunque no sea tu turno
     if (ui.wSeat !== me) { ui.wSeat = me; ui.pl = []; ui.order = []; ui.sel = null; ui.swap = null; }
     ui.pl = (ui.pl || []).filter((p) => rack.some((t) => t.id === p.id) && !s.board[p.r * S + p.c]);
     ui.order = (ui.order || []).filter((id) => rack.some((t) => t.id === id));
     rack.forEach((t) => { if (!ui.order.includes(t.id)) ui.order.push(t.id); });
     if (ui.sel != null && !rack.some((t) => t.id === ui.sel && !ui.pl.some((p) => p.id === t.id))) ui.sel = null;
-    if (!myTurn) { ui.swap = null; ui.pick = null; }
+    if (!myTurn) ui.swap = null;
+    if (!canPlan) ui.pick = null;
     const byId = Object.fromEntries(rack.map((t) => [t.id, t]));
     const placed = new Map(ui.pl.map((p) => [p.r * S + p.c, p]));
     const tiles = ui.pl.map((p) => ({ ...p, b: byId[p.id].l === '?' }));
@@ -343,7 +345,7 @@ export default {
       else if (p) cells += `<button class="wc tile tent ${byId[p.id].l === '?' ? 'blank' : ''} ${badCells.has(k) ? 'bad' : ''}" data-tent="${p.id}"><b>${up(p.l)}</b><i>${byId[p.id].l === '?' ? '' : VAL[p.l]}</i></button>`;
       else {
         const pm = P[k], center = k === mid * S + mid;
-        cells += `<button class="wc ${pm || ''} ${center ? 'mid' : ''} ${myTurn && ui.sel != null ? 'can' : ''}" data-cell="${k}" tabindex="-1">${center ? '★' : pm ? PREM_LABEL[pm] : ''}</button>`;
+        cells += `<button class="wc ${pm || ''} ${center ? 'mid' : ''} ${canPlan && ui.sel != null ? 'can' : ''}" data-cell="${k}" tabindex="-1">${center ? '★' : pm ? PREM_LABEL[pm] : ''}</button>`;
       }
     }
     const rackHTML = ui.order.map((id) => {
@@ -355,10 +357,12 @@ export default {
     let status;
     if (s.over) status = s.tie ? '🤝 ¡Empate!' : `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`;
     else if (myTurn) status = ui.swap ? '🔄 Toca las letras que quieres cambiar' : ui.sel != null ? '👇 Toca una casilla del tablero para poner la letra' : '👉 ¡Te toca! Toca una letra y luego una casilla';
-    else status = `Turno de <b>${esc(ctx.players[s.turn])}</b>`;
+    else status = `Turno de <b>${esc(ctx.players[s.turn])}</b>${canPlan ? ' · <small>mientras, ve probando palabras 🧩</small>' : ''}`;
     let preview = '';
-    if (myTurn && ev) {
-      preview = ev.ok
+    if (canPlan && ev) {
+      preview = !myTurn && ev.ok
+        ? `<div class="wprev ok">🧩 Ensayo: ${ev.words.map((x) => `<b>${up(x.w)}</b> ${x.pts}`).join(' · ')}${ev.bingo ? ' · 🎉 +50' : ''} = <b>${ev.score} puntos</b> <small>(podrás jugarla en tu turno)</small></div>`
+        : ev.ok
         ? `<div class="wprev ok">✅ ${ev.words.map((x) => `<b>${up(x.w)}</b> ${x.pts}`).join(' · ')}${ev.bingo ? ' · 🎉 +50' : ''} = <b>${ev.score} puntos</b>${dictReady() ? '' : ' <small>(📖 cargando diccionario…)</small>'}</div>`
         : `<div class="wprev bad">⚠️ ${esc(ev.err)}</div>`;
     }
@@ -368,7 +372,7 @@ export default {
       else btns = `<button class="btn c2 ${ev && ev.ok ? 'pulse' : ''}" data-play ${ev && ev.ok ? '' : 'disabled'}>✅ Jugar${ev && ev.ok ? ` (+${ev.score})` : ''}</button>
         ${ui.pl.length ? '<button class="btn" data-recall>↩️ Recoger</button>' : `<button class="btn" data-swap ${bagN >= RACK ? '' : 'disabled'}>🔄 Cambiar</button>`}
         <button class="btn" data-pass>${ui.passAsk ? '¿Seguro? ⏭️' : '⏭️ Pasar'}</button>`;
-    }
+    } else if (canPlan && ui.pl.length) btns = '<button class="btn" data-recall>↩️ Recoger</button>';
     el.innerHTML = `
       <div class="players">${chipsHTML(s, ctx, (i) => `⭐${s.scores[i]}`)}</div>
       <div class="status">${status} <span class="wbag">🎒 ${bagN}</span></div>
@@ -389,11 +393,11 @@ export default {
       const id = +b.dataset.rk;
       ui.passAsk = false;
       if (ui.swap) { ui.swap = ui.swap.includes(id) ? ui.swap.filter((x) => x !== id) : [...ui.swap, id]; return re(); }
-      if (!myTurn) return;
+      if (!canPlan) return;
       ui.sel = ui.sel === id ? null : id; re();
     });
     el.querySelectorAll('[data-cell]').forEach((b) => b.onclick = () => {
-      if (!myTurn || ui.sel == null || ui.swap) return;
+      if (!canPlan || ui.sel == null || ui.swap) return;
       const k = +b.dataset.cell, r = (k / S) | 0, c = k % S, t = byId[ui.sel];
       if (t.l === '?') { ui.pick = { id: t.id, r, c }; ui.sel = null; return re(); }
       ui.pl.push({ id: t.id, r, c, l: t.l });
