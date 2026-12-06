@@ -648,6 +648,9 @@ function playEffects() {
   const rolled = s.rollId === s.v;
   if (rolled) {
     sound.play('dice');
+    // mientras rueda el dado no se enseña el resultado (ni la ficha movida ni la pregunta)
+    S.holdRender = Date.now() + 1400;
+    document.querySelectorAll('#board [data-roll], #board .die3d').forEach((b) => { b.disabled = true; });
     // dado 3D: sale del botón y rueda por encima del tablero
     requestAnimationFrame(() => fx.roll3D(s.dieVal, document.querySelector('.die3d'), (document.getElementById('board') || app).querySelector('.pzoom, .oca-wrap')?.getBoundingClientRect(), sound.play));
   }
@@ -655,7 +658,7 @@ function playEffects() {
   if (f) {
     S.lastFx = f.id;
     // animación propia del juego (se lanza cuando el tablero nuevo ya está dibujado)
-    if (g.animate) S.pendingFx = { f, delay: rolled ? 1500 : 0 };
+    if (g.animate) S.pendingFx = { f, delay: 0 };
     if (f.text) {
       const kind = f.type === 'win' ? 'win' : f.type === 'capture' ? 'capture' : f.type === 'bad' ? 'bad' : 'special';
       setTimeout(() => {
@@ -740,7 +743,17 @@ function render() {
   if (S.screen === 'home') app.innerHTML = homeHTML();
   else if (S.screen === 'connecting') app.innerHTML = `<div class="center-screen"><div class="spinner">🎲</div><p>Conectando…</p><button class="btn ghost" data-a="leave">Cancelar</button></div>`;
   else if (S.screen === 'lobby') app.innerHTML = lobbyHTML();
-  else if (S.screen === 'game') renderGame(before);
+  else if (S.screen === 'game') {
+    const wait = S.holdRender ? S.holdRender - Date.now() : 0;
+    if (wait > 0 && board) {
+      // el dado aún rueda: se deja la pantalla como estaba y se redibuja al pararse
+      if (!S.holdTimer) S.holdTimer = setTimeout(() => { S.holdTimer = null; render(); }, wait);
+      syncChatBar();
+      return;
+    }
+    S.holdRender = 0;
+    renderGame(before);
+  }
   // la música de fondo (juegos de misterio) solo suena dentro de la partida
   if (S.screen !== 'game') sound.play('music:off');
   bind();

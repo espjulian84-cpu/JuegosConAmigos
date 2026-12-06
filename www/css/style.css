@@ -1320,3 +1320,31 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .mtruth { text-align: left; margin: 12px 12px 6px; background: rgba(0,0,0,.07); border-radius: 10px; padding: 8px 10px; }
 .mtruth h3 { margin: 0 0 4px; } .mtruth p { margin: 4px 0; font-size: .88rem; }
 body[data-screen="game"]:has(.mgame) { background: radial-gradient(ellipse at top, #2a2236, #0d0a10 70%); }
+/* misterio: más ambiente */
+.mfront { z-index: 7; pointer-events: none; width: 130%; left: -15%; }
+.mdust { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.mdust i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff3c4; opacity: 0; box-shadow: 0 0 6px #fff3c4; animation: mdust 9s ease-in-out infinite; }
+@keyframes mdust { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .55; } 70% { opacity: .35; } 100% { opacity: 0; transform: translate(40px, -60px); } }
+.mscene.out .mdust i { background: #dfe8ff; box-shadow: none; width: 2px; height: 2px; }
+.mweather { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
+.mweather.rain { background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(200,215,255,.22) 14px 15px, transparent 15px 31px); background-size: 200px 200px; animation: mrain .35s linear infinite; }
+@keyframes mrain { to { background-position: -40px 200px; } }
+.mweather.snow { background-image: radial-gradient(circle, #fff 1.5px, transparent 2px), radial-gradient(circle, rgba(255,255,255,.7) 1px, transparent 1.5px); background-size: 90px 90px, 50px 50px; animation: msnowfall 6s linear infinite; }
+@keyframes msnowfall { to { background-position: 30px 90px, -20px 50px; } }
+.mgrade { position: absolute; inset: 0; pointer-events: none; z-index: 8; mix-blend-mode: multiply; border-radius: 11px; box-shadow: inset 0 0 70px rgba(0,0,0,.85); }
+.mgrade.th-mansion { background: linear-gradient(rgba(120,140,120,.25), rgba(60,70,60,.25)); }
+.mgrade.th-tren { background: linear-gradient(rgba(255,200,140,.2), rgba(120,80,40,.25)); }
+.mgrade.th-opera { background: linear-gradient(rgba(255,120,120,.18), rgba(90,20,30,.3)); }
+.mgrade.th-barco { background: linear-gradient(rgba(130,170,220,.25), rgba(30,50,80,.3)); }
+.mgrade.th-balneario { background: linear-gradient(rgba(200,220,255,.22), rgba(80,100,140,.25)); }
+.mlightning { position: absolute; inset: 0; pointer-events: none; z-index: 9; background: #dfe8ff; opacity: 0; mix-blend-mode: screen; animation: mbolt 11s infinite; border-radius: 11px; }
+@keyframes mbolt { 0%,91%,93.5%,95%,100% { opacity: 0; } 92% { opacity: .55; } 94% { opacity: .35; } }
+.mcloud { animation: mcloud 60s linear infinite; }
+.mcloud.c1 { animation-duration: 85s; } .mcloud.c2 { animation-duration: 70s; animation-direction: reverse; } .mcloud.c3 { animation-duration: 95s; }
+@keyframes mcloud { 0% { transform: translateX(-300px); } 50% { transform: translateX(300px); } 100% { transform: translateX(-300px); } }
+
+@keyframes mrainwin { to { transform: translateY(80px); } }
+.mobj::after { content: ''; position: absolute; bottom: 12px; left: 50%; width: 70%; height: 10px; transform: translateX(-50%); background: radial-gradient(ellipse, rgba(0,0,0,.6), transparent 70%); z-index: -1; }
+.mobj.body::after { display: none; }
+.mframe { position: relative; }
+.mframe .mgrade, .mframe .mlightning { inset: 3px; border-radius: 11px; }

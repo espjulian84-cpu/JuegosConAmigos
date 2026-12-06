@@ -37,6 +37,8 @@ function windowSVG(x, y, w, h, P, out = 'night') {
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#mnight)"/>
     <circle cx="${x + w * 0.7}" cy="${y + h * 0.3}" r="${w * 0.12}" fill="#f8f1d4" opacity=".9"/>
     <rect x="${x}" y="${y + h * 0.55}" width="${w}" height="${h * 0.45}" fill="#9aa7b8" opacity=".25" class="mfogwin"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#mrain)" opacity=".55" class="mrainwin"/>
+    <polygon points="${x},${y + h} ${x + w},${y + h} ${x + w + 260},${HORIZON + 300} ${x - 120},${HORIZON + 300}" fill="#bcd0ff" opacity=".07"/>
     <path d="M${x + w / 2} ${y} V${y + h} M${x} ${y + h / 2} H${x + w}" stroke="${P.trim}" stroke-width="8"/>
     <path d="M${x - 30} ${y - 20} q20 ${h / 2} 0 ${h + 40} h40 q-30 -${h / 2} -10 -${h + 40}z M${x + w + 30} ${y - 20} q-20 ${h / 2} 0 ${h + 40} h-40 q30 -${h / 2} 10 -${h + 40}z" fill="#5a1a1a" opacity=".9"/></g>`;
 }
@@ -71,11 +73,18 @@ function interiorBack(kind, seed) {
   const P = PAL[kind] || PAL.study, R = rnd(seed);
   let s = `<defs>${g('mwall', P.wall2, P.wall)}${g('mnight', '#0b1026', '#2b3a5a')}
     <pattern id="mpaper" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M30 8 q10 14 0 28 q-10 -14 0 -28z" fill="#fff" opacity=".05"/><circle cx="0" cy="0" r="3" fill="#fff" opacity=".04"/><circle cx="60" cy="60" r="3" fill="#fff" opacity=".04"/></pattern>
+    <pattern id="mrain" width="40" height="80" patternUnits="userSpaceOnUse"><path d="M8 0 l-4 24 M28 30 l-4 24 M18 56 l-3 18" stroke="#cfe0ff" stroke-width="1.6" opacity=".7"/></pattern>
     <pattern id="mstone" width="120" height="60" patternUnits="userSpaceOnUse"><rect width="120" height="60" fill="${P.wall}"/><path d="M0 0 H120 M0 30 H120 M30 0 V30 M90 30 V60" stroke="#000" opacity=".35" stroke-width="3"/></pattern></defs>
     <rect width="${W}" height="${HORIZON}" fill="url(#mwall)"/>`;
   s += kind === 'cellar' || kind === 'fly' || kind === 'engine' ? `<rect width="${W}" height="${HORIZON}" fill="url(#mstone)"/>` : `<rect width="${W}" height="${HORIZON}" fill="url(#mpaper)"/>`;
   // zócalo y molduras
   s += `<rect y="${HORIZON - 110}" width="${W}" height="110" fill="#000" opacity=".25"/><rect y="${HORIZON - 116}" width="${W}" height="8" fill="${P.trim}" opacity=".8"/><rect y="40" width="${W}" height="10" fill="${P.trim}" opacity=".5"/>`;
+  // vigas del techo y paneles del zócalo
+  s += Array.from({ length: 9 }, (_, i) => `<rect x="${i * 200 - 20}" y="0" width="34" height="38" fill="#000" opacity=".35"/>`).join('');
+  s += Array.from({ length: 16 }, (_, i) => `<rect x="${i * 100 + 12}" y="${HORIZON - 96}" width="76" height="80" rx="4" fill="none" stroke="${P.trim}" stroke-width="3" opacity=".35"/>`).join('');
+  // apliques con velas y su halo
+  const sconce = (x) => `<path d="M${x - 14} 300 h28 l-6 20 h-16z" fill="${P.trim}"/><rect x="${x - 4}" y="272" width="8" height="28" fill="#f8f1e0"/><path d="M${x} 256 q7 9 0 16 q-7 -7 0 -16z" fill="#ffcf5a" class="mflick"/><circle cx="${x}" cy="268" r="70" fill="${P.light}" opacity=".16" class="mflick"/><circle cx="${x}" cy="268" r="22" fill="#fff3c0" opacity=".35" class="mflick"/>`;
+  if (!['stage', 'box', 'pit', 'greenhouse', 'sleeper', 'compartment', 'lounge'].includes(kind)) s += [R() * 200 + 40, 760 + R() * 80, 1360 + R() * 200].map(sconce).join('');
   // elementos según el tipo
   const win = (x, w = 180, h = 260) => windowSVG(x, 110, w, h, P);
   switch (kind) {
@@ -128,6 +137,7 @@ function exteriorBack(kind, seed) {
   let s = `<defs>${g('msky', a, b)}</defs><rect width="${W}" height="${H}" fill="url(#msky)"/>`;
   s += Array.from({ length: 60 }, () => `<circle cx="${R() * W}" cy="${R() * 380}" r="${R() * 2.2 + 0.4}" fill="#fff" opacity="${0.3 + R() * 0.6}"/>`).join('');
   s += `<circle cx="${300 + R() * 1000}" cy="130" r="58" fill="#f8f1d4"/><circle cx="${300 + R() * 1000}" cy="130" r="150" fill="#f8f1d4" opacity=".06"/>`;
+  s += Array.from({ length: 4 }, (_, i) => `<g class="mcloud c${i}" opacity="${0.35 + i * 0.1}"><ellipse cx="${200 + i * 380}" cy="${110 + (i % 2) * 70}" rx="190" ry="34" fill="#3a3f55"/><ellipse cx="${260 + i * 380}" cy="${90 + (i % 2) * 70}" rx="110" ry="40" fill="#454a62"/></g>`).join('');
   const snowy = ['forest', 'terrace', 'platform', 'engine'].includes(kind);
   // horizonte lejano
   if (snowy) s += `<path d="M0 520 L180 300 L320 440 L520 220 L760 470 L940 280 L1180 480 L1380 260 L1600 430 V${H} H0z" fill="#3a4a6a"/><path d="M520 220 l-60 70 h120z M940 280 l-50 60 h100z M1380 260 l-60 70 h120z" fill="#e8f0ff"/>`;
@@ -148,10 +158,34 @@ function exteriorMid(kind, seed) {
   if (kind === 'forest' || kind === 'terrace') s += Array.from({ length: 9 }, (_, i) => { const x = i * 190 + R() * 60, h = 200 + R() * 160; return `<path d="M${x} ${HORIZON - h} l-80 ${h * 0.5} h40 l-70 ${h * 0.5} h220 l-70 -${h * 0.5} h40z" fill="#173a2a"/><path d="M${x} ${HORIZON - h} l-40 ${h * 0.25} h80z" fill="#fff" opacity=".85"/>`; }).join('');
   if (kind === 'platform' || kind === 'engine') s += `<rect x="0" y="${HORIZON + 80}" width="${W}" height="16" fill="#555"/><rect x="0" y="${HORIZON + 140}" width="${W}" height="16" fill="#555"/>` + Array.from({ length: 30 }, (_, i) => `<rect x="${i * 56}" y="${HORIZON + 70}" width="20" height="100" fill="#4a3a2a"/>`).join('') + (kind === 'engine' ? `<rect x="250" y="${HORIZON - 260}" width="760" height="260" rx="30" fill="#1d1d24"/><rect x="900" y="${HORIZON - 380}" width="80" height="140" fill="#1d1d24"/><circle cx="380" cy="${HORIZON + 10}" r="80" fill="#2a2a30" stroke="#8a5a2b" stroke-width="10"/><circle cx="640" cy="${HORIZON + 10}" r="80" fill="#2a2a30" stroke="#8a5a2b" stroke-width="10"/><rect x="1010" y="${HORIZON - 200}" width="200" height="200" fill="#2a2a30"/><circle cx="1050" cy="${HORIZON - 140}" r="30" fill="#ff8a3d" class="mflick"/>` : `<rect x="200" y="${HORIZON - 300}" width="1200" height="300" rx="20" fill="#3a1a14"/>` + Array.from({ length: 5 }, (_, i) => `<rect x="${260 + i * 230}" y="${HORIZON - 260}" width="150" height="110" fill="#ffd27a" opacity=".55"/>`).join(''));
   if (snowy) s += Array.from({ length: 50 }, () => `<circle cx="${R() * W}" cy="${R() * H}" r="${1.5 + R() * 3}" fill="#fff" opacity=".8" class="msnow"/>`).join('');
+  if (!snowy) s += [[300, 760], [980, 820], [1320, 720]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="120" ry="18" fill="#9ab" opacity=".25"/><ellipse cx="${x}" cy="${y}" rx="60" ry="6" fill="#ffe7a0" opacity=".25" class="mflick"/>`).join('');
+  s += Array.from({ length: 40 }, () => { const x = R() * W, y = HORIZON + 20 + R() * (H - HORIZON - 30); return snowy ? `<ellipse cx="${x}" cy="${y}" rx="${10 + R() * 20}" ry="4" fill="#fff" opacity=".6"/>` : `<path d="M${x} ${y} l-6 -18 M${x} ${y} l2 -22 M${x} ${y} l8 -16" stroke="${kind === 'alley' || kind === 'deck' || kind === 'bridge' ? '#555' : '#2f5a3a'}" stroke-width="3" opacity=".7"/>`; }).join('');
   // farolas con luz
   s += [140, 1460].map((x) => `<rect x="${x - 5}" y="${HORIZON - 280}" width="10" height="${300}" fill="#1a1a1a"/><rect x="${x - 22}" y="${HORIZON - 310}" width="44" height="40" rx="6" fill="#ffe7a0" class="mflick"/><circle cx="${x}" cy="${HORIZON - 290}" r="120" fill="#ffd27a" opacity=".13" class="mflick"/>`).join('');
   s += `<rect width="${W}" height="${H}" fill="url(#mvig)"/>`;
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="mvig" cx="50%" cy="45%" r="75%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient></defs>${s}</svg>`;
+}
+
+function frontSVG(place) {
+  const k = place.k, out = place.out, R = rnd(hash(place.id) + 99);
+  const dark = '#080504';
+  let s = '';
+  if (out) {
+    const snowy = ['forest', 'terrace', 'platform', 'engine'].includes(k);
+    // ramas colgando y matorrales en los bordes
+    s += `<path d="M-20 0 q160 40 260 140 q-40 -10 -80 10 q30 20 20 60 q-60 -50 -120 -40 q10 40 -10 80 q-30 -60 -90 -70z" fill="${dark}"/>`;
+    s += `<path d="M${W + 20} 0 q-200 50 -300 120 q50 0 70 30 q-60 0 -90 40 q60 10 70 60 q-80 -30 -140 -10 q50 -80 -10 -120z" fill="${dark}"/>`;
+    s += Array.from({ length: 7 }, (_, i) => { const x = i < 3 ? i * 70 : W - (i - 3) * 70; return `<ellipse cx="${x}" cy="${H - 10}" rx="${90 + R() * 60}" ry="${70 + R() * 50}" fill="${dark}"/>`; }).join('');
+    if (snowy) s += Array.from({ length: 6 }, (_, i) => `<ellipse cx="${i < 3 ? i * 70 : W - (i - 3) * 70}" cy="${H - 70 - R() * 30}" rx="${60 + R() * 30}" ry="14" fill="#e8f0ff" opacity=".8"/>`).join('');
+    if (['deck', 'bridge'].includes(k)) s += `<rect x="0" y="${H - 60}" width="${W}" height="60" fill="${dark}"/><rect x="0" y="${H - 70}" width="${W}" height="12" fill="#3a2a1a"/>`;
+  } else {
+    // cortinajes, un sillón y una planta en primer plano, desenfocados
+    s += `<path d="M-10 0 h120 q-30 ${H / 2} 30 ${H} h-150z" fill="#3a0d12"/><path d="M110 0 q-30 ${H / 2} 30 ${H}" stroke="#000" stroke-width="10" opacity=".4" fill="none"/>`;
+    s += `<path d="M${W + 10} 0 h-120 q30 ${H / 2} -30 ${H} h150z" fill="#3a0d12"/>`;
+    s += `<path d="M${W - 360} ${H} v-150 q0 -40 40 -40 h160 q40 0 40 40 v150z" fill="${dark}"/><rect x="${W - 380}" y="${H - 120}" width="40" height="120" rx="14" fill="${dark}"/><rect x="${W - 140}" y="${H - 120}" width="40" height="120" rx="14" fill="${dark}"/>`;
+    s += `<path d="M260 ${H} l20 -90 h60 l20 90z" fill="${dark}"/>` + Array.from({ length: 7 }, (_, i) => `<path d="M310 ${H - 90} q${(i - 3) * 40} -${80 + R() * 60} ${(i - 3) * 70} -${40 + R() * 40}" stroke="${dark}" stroke-width="16" fill="none" stroke-linecap="round"/>`).join('');
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice"><g filter="url(#mblur)">${s}</g><defs><filter id="mblur"><feGaussianBlur stdDeviation="3"/></filter></defs></svg>`;
 }
 
 const CACHE = {};
@@ -160,6 +194,7 @@ export function sceneLayers(place) {
   if (CACHE[key]) return CACHE[key];
   const seed = hash(place.id);
   const res = place.out ? { back: exteriorBack(place.k, seed), mid: exteriorMid(place.k, seed) } : { back: interiorBack(place.k, seed), mid: interiorMid(place.k) };
+  res.front = frontSVG(place);
   return (CACHE[key] = res);
 }
 

@@ -7,6 +7,9 @@ import { sceneLayers, personSVG } from './misterio-scene.js';
 // Cada partida es un caso nuevo generado al azar. Hay que registrar los escenarios, interrogar
 // a los testigos, cazar contradicciones y acusar antes del amanecer. 12 finales distintos.
 
+// motas de polvo flotando en la luz y tiempo atmosférico según el escenario
+const DUST = Array.from({ length: 22 }, (_, i) => `<i style="left:${(i * 37) % 100}%;top:${(i * 53) % 90}%;animation-delay:-${(i * 1.7) % 9}s;animation-duration:${7 + (i % 5) * 2}s"></i>`).join('');
+const WEATHER = { mansion: 'rain', opera: 'rain', barco: 'rain', tren: 'snow', balneario: 'snow' };
 const COST = { go: 10, search: 10, body: 15, ask: 5, observe: 10, show: 10 };
 const hhmm = (m) => { const t = ((m % 1440) + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
@@ -390,16 +393,16 @@ export default {
       <div class="mhud"><div class="mclock"><b>🕰️ ${hhmm(s.time)}</b><div class="mbar"><i style="width:${pct}%"></i></div><small>🌅 ${hhmm(s.timeEnd)}</small></div>
         <button class="mbtn" data-book>📓 <b>${s.found.length}</b></button><button class="mbtn acc" data-accuse ${canAct ? '' : 'disabled'}>⚖️ Acusar</button></div>
       <div class="mloc">${pl.out ? '🌙' : '🕯️'} ${esc(pl.name)}${pl.id === s.crime ? ' · <span class="mred">escena del crimen</span>' : ''}</div>
-      <div class="mscene ${pl.out ? 'out' : ''}"><div class="mstage">
+      <div class="mframe"><div class="mscene ${pl.out ? 'out' : ''}"><div class="mstage">
         <div class="mlayer mback">${L.back}</div><div class="mlayer mmid">${L.mid}</div>
-        ${ppl}${objs}<div class="mfog"></div><div class="mfog f2"></div></div></div>
+        ${ppl}${objs}<div class="mdust">${DUST}</div><div class="mfog"></div><div class="mfog f2"></div>${WEATHER[s.theme] && pl.out ? `<div class="mweather ${WEATHER[s.theme]}"></div>` : ''}<div class="mlayer mfront">${L.front}</div></div></div><div class="mgrade th-${s.theme}"></div>${s.theme === 'mansion' ? '<div class="mlightning"></div>' : ''}</div>
       ${msg}${panel}</div>
       ${ui.book ? bookHTML(s, ctx) : ''}${ui.acc ? accuseHTML(s, ctx) : ''}`;
     // paralaje: el fondo se mueve más despacio que el primer plano
     const sc = el.querySelector('.mscene');
     if (sc) {
-      const back = sc.querySelector('.mback'), mid = sc.querySelector('.mmid');
-      const par = () => { const x = sc.scrollLeft; back.style.transform = `translateX(${x * 0.45}px)`; mid.style.transform = `translateX(${x * 0.15}px)`; ui.mscroll = x; };
+      const back = sc.querySelector('.mback'), mid = sc.querySelector('.mmid'), front = sc.querySelector('.mfront');
+      const par = () => { const x = sc.scrollLeft; back.style.transform = `translateX(${x * 0.45}px)`; mid.style.transform = `translateX(${x * 0.15}px)`; front.style.transform = `translateX(${-x * 0.22}px)`; ui.mscroll = x; };
       sc.addEventListener('scroll', par, { passive: true });
       requestAnimationFrame(() => { if (ui.mlocKey === s.loc && ui.mscroll != null) sc.scrollLeft = ui.mscroll; else { sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2; ui.mlocKey = s.loc; } par(); });
     }
