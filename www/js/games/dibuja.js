@@ -1,7 +1,7 @@
 import { clone, fail, pushLog, esc, shuffle, PLAYER_COLORS } from '../util.js';
 import { chipsHTML, logHTML } from './common.js';
 
-// Dibuja y adivina: uno dibuja con el dedo y los demás adivinan tocando la palabra entre 8 opciones.
+// Dibuja y adivina: uno dibuja con el dedo y los demás adivinan tocando la palabra entre 8, 16 o 24 opciones.
 // Cuanto antes aciertes, más puntos. Si dibuja la máquina, va destapando un dibujo poco a poco.
 const WORDS = [
   ['casa', '🏠'], ['sol', '☀️'], ['gato', '🐱'], ['perro', '🐶'], ['árbol', '🌳'], ['coche', '🚗'], ['pez', '🐟'], ['flor', '🌸'],
@@ -13,6 +13,11 @@ const WORDS = [
   ['globo', '🎈'], ['robot', '🤖'], ['dinosaurio', '🦖'], ['pulpo', '🐙'], ['cerdo', '🐷'], ['huevo', '🥚'], ['hamburguesa', '🍔'], ['palomitas', '🍿'],
   ['sandía', '🍉'], ['uvas', '🍇'], ['zanahoria', '🥕'], ['seta', '🍄'], ['cactus', '🌵'], ['arcoíris', '🌈'], ['rayo', '⚡'], ['fuego', '🔥'],
   ['muñeco de nieve', '⛄'], ['ancla', '⚓'], ['sombrero', '🎩'], ['abeja', '🐝'], ['vaca', '🐮'], ['búho', '🦉'], ['tiburón', '🦈'], ['ballena', '🐳'],
+  ['caballo', '🐴'], ['conejo', '🐰'], ['ratón', '🐭'], ['león', '🦁'], ['mono', '🐵'], ['oso', '🐻'], ['gallina', '🐔'], ['pato', '🦆'],
+  ['rana', '🐸'], ['cangrejo', '🦀'], ['caracola', '🐚'], ['cocodrilo', '🐊'], ['camello', '🐫'], ['fresa', '🍓'], ['piña', '🍍'], ['cereza', '🍒'],
+  ['pan', '🍞'], ['queso', '🧀'], ['taza', '☕'], ['cuchara', '🥄'], ['vela', '🕯️'], ['martillo', '🔨'], ['tienda de campaña', '⛺'], ['puente', '🌉'],
+  ['paloma', '🕊️'], ['volcán', '🌋'], ['isla', '🏝️'], ['gorro', '🧢'], ['camiseta', '👕'], ['calcetín', '🧦'], ['guante', '🧤'], ['mochila', '🎒'],
+  ['tambor', '🥁'], ['trompeta', '🎺'], ['dado', '🎲'], ['cometa', '🪁'], ['ojo', '👁️'], ['mano', '✋'], ['pie', '🦶'], ['diente', '🦷'],
 ];
 const EMOJI = Object.fromEntries(WORDS);
 const PALETTE = ['#212529', '#e03131', '#1971c2', '#2f9e44', '#f59f00', '#9c36b5', '#a0522d', '#ffffff'];
@@ -48,20 +53,21 @@ export default {
   moveSound: 'click',
   blurb: 'Uno dibuja con el dedo y los demás adivinan qué es. ¡Cuanto antes aciertes, más puntos!',
   options: [
+    { id: 'nOpts', label: '🧩 Palabras para elegir al adivinar', type: 'choice', def: 16, choices: [{ v: 8, label: '8 (fácil)' }, { v: 16, label: '16 (normal)' }, { v: 24, label: '24 (difícil)' }] },
     { id: 'rounds', label: '🔁 Vueltas', type: 'choice', def: 2, choices: [{ v: 1, label: '1' }, { v: 2, label: '2' }, { v: 3, label: '3' }] },
     { id: 'secs', label: '⏱️ Tiempo para dibujar', type: 'choice', def: 75, choices: [{ v: 50, label: '50 s' }, { v: 75, label: '75 s' }, { v: 100, label: '100 s' }] },
   ],
   rules: `<ol>
     <li>Por turnos, a uno le toca <b>dibujar</b>: elige una de tres palabras secretas.</li>
     <li>Dibuja con el dedo (sin letras ni números, ¡eso es trampa!). Puedes cambiar de color y grosor o borrar.</li>
-    <li>Los demás ven el dibujo en directo y <b>tocan la palabra</b> que creen entre 8 opciones. Cada fallo te bloquea un momento y solo tienes 3 intentos.</li>
+    <li>Los demás ven el dibujo en directo y <b>tocan la palabra</b> que creen entre 8, 16 o 24 opciones (se elige en la sala). Cada fallo te bloquea un momento y solo tienes 3 intentos.</li>
     <li>Puntos por acertar: 10 al primero, 8 al segundo, 6 al tercero… El que dibuja gana 4 por cada uno que acierte.</li>
     <li>Si dibuja una máquina, el dibujo se va destapando poco a poco.</li>
     <li>Gana quien más puntos tenga al acabar las vueltas.</li></ol>`,
 
   setup(n, opts = {}) {
     const o = opts.options || {};
-    const s = { n, order: shuffle([...Array(n).keys()]), turnIdx: 0, totalRounds: o.rounds || 2, secs: o.secs || 75, scores: Array(n).fill(0), usedWords: [], v: 0, log: ['¡Coged los lápices!'] };
+    const s = { n, order: shuffle([...Array(n).keys()]), turnIdx: 0, totalRounds: o.rounds || 2, secs: o.secs || 75, nOpts: o.nOpts || 16, scores: Array(n).fill(0), usedWords: [], v: 0, log: ['¡Coged los lápices!'] };
     startTurn(s);
     return s;
   },
@@ -79,7 +85,7 @@ export default {
     if (s.over) fail('La partida ha terminado');
     const choose = (w) => {
       s.word = w; s.usedWords.push(w);
-      const decoys = shuffle(WORDS.map((x) => x[0]).filter((x) => x !== w)).slice(0, 7);
+      const decoys = shuffle(WORDS.map((x) => x[0]).filter((x) => x !== w)).slice(0, (s.nOpts || 16) - 1);
       s.options = shuffle([w, ...decoys]);
       s.phase = 'draw';
       s.timer = { id: `d${s.v}`, ms: s.secs * 1000, action: { type: 'timeup', t: s.turnIdx } };
@@ -198,7 +204,7 @@ export default {
     else if (s.phase === 'reveal') top = `<div class="status">Era… <b class="dbword">${esc(s.word)}</b> ${EMOJI[s.word] || ''}</div>`;
     const tools = drawing ? `<div class="dbtools">${PALETTE.map((c) => `<button class="dbcol ${ui.color === c ? 'on' : ''}" data-col="${c}" style="--c:${c}">${c === '#ffffff' ? '🧽' : ''}</button>`).join('')}
       ${[4, 10, 22].map((w) => `<button class="dbsize ${ui.w === w ? 'on' : ''}" data-w="${w}"><i style="--w:${w / 2 + 2}px"></i></button>`).join('')}<button class="dbclear" data-clear>🗑️</button></div>` : '';
-    const opts = s.phase === 'draw' && !isDrawer && s.options ? `<div class="dbopts">${s.options.map((w) => `<button class="dbopt" data-guess="${esc(w)}" ${s.guessed[me] != null || (s.wrong[me] || 0) >= 3 ? 'disabled' : ''}>${esc(w)}</button>`).join('')}</div>
+    const opts = s.phase === 'draw' && !isDrawer && s.options ? `<div class="dbopts ${s.options.length > 16 ? 'many four' : s.options.length > 8 ? 'many' : ''}">${s.options.map((w) => `<button class="dbopt" data-guess="${esc(w)}" ${s.guessed[me] != null || (s.wrong[me] || 0) >= 3 ? 'disabled' : ''}>${esc(w)}</button>`).join('')}</div>
       <p class="hint light center">${s.guessed[me] != null ? '' : `Intentos: ${'❤️'.repeat(3 - (s.wrong[me] || 0))}${'🖤'.repeat(s.wrong[me] || 0)}`}</p>` : '';
     const choose = s.phase === 'choose' && isDrawer && s.choices ? `<div class="dbchoose">${s.choices.map((w) => `<button class="btn big c1" data-choose="${esc(w)}">${EMOJI[w] || ''} ${esc(w)}</button>`).join('')}</div>` : '';
     const reveal = s.phase === 'reveal' || (s.phase === 'draw' && drawerBot) ? `<div class="dbemoji ${s.phase === 'reveal' ? 'show' : ''}" style="--h:${s.hint || 0}">${s.phase === 'reveal' ? EMOJI[s.word] || '❓' : s.reveal || ''}</div>` : '';
@@ -206,7 +212,7 @@ export default {
       <div class="players">${chips}</div>
       ${top}
       ${choose}
-      ${s.phase === 'draw' || s.phase === 'reveal' ? `<div class="dbwrap"><div class="dbpaper" data-paper></div>${reveal}</div>` : ''}
+      ${s.phase === 'draw' || s.phase === 'reveal' ? `<div class="dbwrap ${s.phase === 'draw' && !isDrawer && s.options && s.options.length > 8 ? (s.options.length > 16 ? 'small' : 'mid') : ''}"><div class="dbpaper" data-paper></div>${reveal}</div>` : ''}
       ${tools}
       ${opts}
       <p class="hint light center">Vuelta ${s.round}/${s.totalRounds}</p>

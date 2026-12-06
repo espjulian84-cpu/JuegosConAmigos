@@ -1071,3 +1071,39 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .rtable .rtile { --tw: clamp(20px, calc((min(100vw, 640px) - 74px) / var(--n, 3) - 2px), 34px); }
 .rdrop { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); margin: 0; padding: 2px 8px; font-size: .72rem; white-space: nowrap; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .ractions { min-height: 48px; }
+.rmbtn { margin: 0; padding: 6px 10px; font-size: .8rem; background: #ffe3e3; color: #c92a2a; flex: none; }
+
+/* Sabelotodo: tablero cuadrado claro (borde de 24 casillas + leyenda en el centro) */
+.sbboard { position: relative; width: min(94vw, 430px); aspect-ratio: 1; border-radius: 22px; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr); gap: 3px; padding: 6px; box-sizing: border-box;
+  background: linear-gradient(160deg, #f3f0ff, #e5dbff); box-shadow: 0 8px 0 #7950f2, 0 16px 28px rgba(0,0,0,.35); }
+.sbcell { position: relative; border: 0; border-radius: 10px; padding: 0; display: grid; place-items: center; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 72%, #fff), var(--c)); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
+.sbcell .sbemo { font-size: clamp(1rem, 5vw, 1.45rem); filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.sbcell.star { box-shadow: 0 0 0 3px #ffd43b, inset 0 -3px 0 rgba(0,0,0,.2); z-index: 1; }
+.sbcell.star .sbemo { font-size: clamp(1.2rem, 6vw, 1.8rem); }
+.sbbadge { position: absolute; top: -7px; right: -6px; font-style: normal; font-size: clamp(.8rem, 3.6vw, 1.1rem); filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+.sbcell.again { background: repeating-linear-gradient(45deg, #adb5bd 0 6px, #868e96 6px 12px); }
+.sbcell.dest { z-index: 2; animation: sbdest .7s infinite alternate; box-shadow: 0 0 0 4px #fff, 0 0 0 7px #ffd43b, 0 0 18px #ffd43b; }
+@keyframes sbdest { to { transform: scale(1.12); } }
+.sbgo { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 1rem; }
+.sbmid { grid-row: 2 / 7; grid-column: 2 / 7; position: static; inset: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: rgba(255,255,255,.75); border-radius: 16px; margin: 4px; padding: 6px; }
+.sbcenter small { text-align: center; }
+.sblegend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; }
+.sbleg { display: flex; align-items: center; gap: 4px; background: var(--c); color: #fff; border-radius: 9px; padding: 3px 6px; font-size: clamp(.58rem, 2.6vw, .75rem); line-height: 1.1; min-width: 0; opacity: .9; }
+.sbleg b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbleg.got { opacity: 1; box-shadow: 0 0 0 2px #ffd43b; }
+.sbleg i { font-style: normal; }
+.sbtok { position: absolute; transform: translate(-50%, -50%); width: 9.5%; aspect-ratio: 1; border-radius: 50%; background: var(--pc); border: 3px solid #fff; display: grid; place-items: center; font-size: clamp(.8rem, 3.8vw, 1.2rem); box-shadow: 0 3px 5px rgba(0,0,0,.45); z-index: 3; pointer-events: none; }
+.sbtok.small { width: 6.5%; border-width: 2px; font-size: clamp(.6rem, 2.6vw, .85rem); }
+.sbtok.turn { z-index: 4; }
+.sblv { margin-left: 8px; font-size: .75rem; background: #f1f3f5; color: #495057; border-radius: 999px; padding: 2px 8px; }
+.sblv.starq { background: #fff3bf; color: #a35f00; }
+.sbcenter .die3d { transform: scale(.85); }
+.sbwrap { position: relative; }
+.sbq.over { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: min(94vw, 430px); min-height: 100%; box-sizing: border-box; margin: 0; z-index: 6; display: flex; flex-direction: column; justify-content: center; }
+.sbq.over .sbopt { padding: 12px; font-size: 1rem; }
+.dbopts.many { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.dbopts.many .dbopt { padding: 8px 3px; font-size: .82rem; border-radius: 11px; }
+.dbwrap.mid { width: min(80vw, 400px); }
+.dbwrap.small { width: min(68vw, 340px); }
+.dbopts.four { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.dbopts.four .dbopt { padding: 7px 2px; font-size: .74rem; box-shadow: 0 3px 0 rgba(0,0,0,.18); }

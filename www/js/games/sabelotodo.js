@@ -1,15 +1,24 @@
 import { clone, fail, pushLog, esc, shuffle, die, PLAYER_COLORS, diceCubeHTML, sameTeam } from '../util.js';
 import { chipsHTML, logHTML } from './common.js';
-import { QCATS, QUESTIONS } from './preguntas.js';
+import { QCATS, QUESTIONS, LEVELS } from './preguntas.js';
 
-// Sabelotodo: tira el dado, muévete por la rueda y acierta preguntas. En las casillas estrella ganas la estrella
-// de esa categoría. Gana quien consiga antes las estrellas pedidas.
-const RING = 24;
+// Sabelotodo: tira el dado, avanza por el borde del tablero cuadrado y acierta preguntas. En las 6 casillas
+// grandes con ⭐ ganas la estrella de ese color. Gana quien consiga antes las estrellas pedidas.
+const RING = 24; // el borde de un tablero de 7×7
+const STAR_AT = { 0: 0, 6: 1, 9: 2, 12: 3, 18: 4, 21: 5 }; // esquinas y centro de los lados
 const SQUARES = Array.from({ length: RING }, (_, i) => {
-  if (i % 4 === 0) return { cat: i / 4, star: true };
-  if (i === 2 || i === 14) return { again: true };
+  if (i in STAR_AT) return { cat: STAR_AT[i], star: true };
+  if (i === 3 || i === 15) return { again: true };
   return { cat: (i * 5 + 1) % 6 };
 });
+// casilla i -> fila y columna del tablero (empieza arriba a la izquierda y va en el sentido del reloj)
+export function cellRC(i) {
+  if (i <= 6) return [0, i];
+  if (i <= 12) return [i - 6, 6];
+  if (i <= 18) return [6, 18 - i];
+  return [24 - i, 0];
+}
+const cellXY = (i) => { const [r, c] = cellRC(i); return [(c + 0.5) / 7 * 100, (r + 0.5) / 7 * 100]; };
 
 function teamStars(s, seat) {
   const set = new Set();
@@ -17,14 +26,17 @@ function teamStars(s, seat) {
   return [...set];
 }
 function ask(s, cat) {
-  const pool = QUESTIONS[QCATS[cat].id];
-  let free = pool.map((_, i) => i).filter((i) => !s.used[cat].includes(i));
-  if (!free.length) { s.used[cat] = []; free = pool.map((_, i) => i); }
-  const qi = free[(Math.random() * free.length) | 0];
-  s.used[cat].push(qi);
-  const [text, ok, ...bad] = pool[qi];
+  const bank = QUESTIONS[QCATS[cat].id];
+  const levels = s.level ? [s.level] : [1, 2, 3];
+  const all = levels.flatMap((l) => bank[l].map((_, i) => `${l}:${i}`));
+  let free = all.filter((k) => !s.used[cat].includes(k));
+  if (!free.length) { s.used[cat] = []; free = all; }
+  const key = free[(Math.random() * free.length) | 0];
+  s.used[cat].push(key);
+  const [lv, qi] = key.split(':').map(Number);
+  const [text, ok, ...bad] = bank[lv][qi];
   const opts = shuffle([ok, ...bad]);
-  s.q = { cat, text, opts, ans: opts.indexOf(ok), picked: null };
+  s.q = { cat, lv, text, opts, ans: opts.indexOf(ok), picked: null };
   s.phase = 'ask';
   s.timer = { id: `q${s.v}`, ms: s.qMs, action: { type: 'timeout', v: s.v } };
 }
@@ -43,23 +55,25 @@ export default {
   maxPlayers: 6,
   teams: 'any',
   moveSound: 'move',
-  blurb: 'Preguntas de geografía, cine, historia, ciencia, deportes y arte. ¡Consigue las estrellas de colores!',
+  blurb: '450 preguntas de geografía, cine, historia, ciencia, deportes y arte, en tres niveles. ¡Consigue las estrellas de colores!',
   options: [
+    { id: 'level', label: '🎚️ Dificultad', type: 'choice', def: 2, choices: [{ v: 1, label: '🟢 Fácil' }, { v: 2, label: '🟡 Normal' }, { v: 3, label: '🔴 Difícil' }, { v: 0, label: '🌈 Mezcla' }] },
     { id: 'goal', label: '⭐ Estrellas para ganar', type: 'choice', def: 4, choices: [{ v: 3, label: '3 (rápida)' }, { v: 4, label: '4' }, { v: 6, label: '6 (todas)' }] },
     { id: 'time', label: '⏱️ Tiempo para contestar', type: 'choice', def: 25, choices: [{ v: 15, label: '15 s' }, { v: 25, label: '25 s' }, { v: 45, label: '45 s' }] },
   ],
-  rules: `<ol>
-    <li>Tira el dado y elige hacia qué lado moverte por la rueda.</li>
-    <li>El color de la casilla dice la <b>categoría</b> de tu pregunta: ${QCATS.map((c) => `${c.emoji} ${c.name}`).join(', ')}.</li>
+  rules: `<p>🎯 <b>Objetivo:</b> conseguir las estrellas de colores acertando preguntas en las casillas ⭐.</p><ol>
+    <li>Todos empezáis en la esquina de arriba a la izquierda. Tira el dado y elige si vas <b>hacia un lado o hacia el otro</b> del borde: las dos casillas posibles brillan.</li>
+    <li>El color y el dibujo de la casilla dicen la <b>categoría</b> de la pregunta: ${QCATS.map((c) => `${c.emoji} ${c.name}`).join(', ')}.</li>
     <li>Elige la respuesta correcta entre 4 antes de que se acabe el tiempo.</li>
     <li>Si aciertas, <b>vuelves a tirar</b>. Si fallas, le toca al siguiente.</li>
-    <li>En las casillas grandes con <b>⭐</b>, si aciertas te llevas la estrella de ese color.</li>
+    <li>Hay 6 <b>casillas grandes con ⭐</b> (las esquinas y el centro de los lados), una de cada color. Si aciertas ahí, te llevas la estrella de ese color.</li>
     <li>🎲 Casilla de dado: tiras otra vez.</li>
-    <li>Gana quien junte antes las estrellas pedidas (por equipos se juntan las del equipo).</li></ol>`,
+    <li>Gana quien junte antes las estrellas pedidas (por equipos se juntan las del equipo).</li>
+    <li><b>Dificultad:</b> 🟢 fácil (para peques), 🟡 normal, 🔴 difícil o 🌈 mezcla. Hay 25 preguntas por nivel en cada categoría.</li></ol>`,
 
   setup(n, opts = {}) {
     const o = opts.options || {};
-    return { n, pos: Array(n).fill(0), stars: Array.from({ length: n }, () => []), turn: 0, phase: 'roll', goal: o.goal || 4, qMs: (o.time || 25) * 1000, used: QCATS.map(() => []), v: 0, teams: opts.teams || null, log: ['¡Que empiecen las preguntas!'], q: null, dieVal: 5 };
+    return { n, pos: Array(n).fill(0), stars: Array.from({ length: n }, () => []), turn: 0, phase: 'roll', goal: o.goal || 4, level: o.level ?? 2, qMs: (o.time || 25) * 1000, used: QCATS.map(() => []), v: 0, teams: opts.teams || null, log: ['¡Que empiecen las preguntas!'], q: null, dieVal: 5 };
   },
   turnOf: (s) => (s.over ? null : s.turn),
   isOver: (s) => !!s.over,
@@ -153,7 +167,8 @@ export default {
       return { type: 'move', to: best };
     }
     if (s.phase === 'ask') {
-      const smart = Math.random() < 0.62;
+      const lv = (s.q && s.q.lv) || 2;
+      const smart = Math.random() < [0, 0.8, 0.62, 0.45][lv];
       return { type: 'answer', i: smart && s.q.ans != null ? s.q.ans : (Math.random() * 4) | 0 };
     }
     return null;
@@ -162,10 +177,10 @@ export default {
 
   demo() {
     const s = this.setup(2, { options: { goal: 1 } });
-    s.pos = [2, 0];
+    s.pos = [4, 0];
     return { state: s, steps: [
       { say: 'Ana tira el dado…', seat: 0, a: { type: 'roll' }, wait: 2400 },
-      { say: 'Puede ir hacia un lado u otro. Elige la casilla grande con estrella ⭐.', seat: 0, patch: (st) => { st.dieVal = 2; st.dests = [4, 0]; }, a: { type: 'move', to: 4 }, wait: 2400 },
+      { say: 'Puede ir hacia un lado u otro del borde: las dos casillas brillan. Elige la esquina grande con estrella ⭐.', seat: 0, patch: (st) => { st.dieVal = 2; st.dests = [6, 2]; }, a: { type: 'move', to: 6 }, wait: 2400 },
       { say: 'Le sale una pregunta de esa categoría: cuatro respuestas y tiempo limitado.', wait: 2800 },
       { say: '¡Acierta! Se lleva la estrella. Con las estrellas pedidas, ¡gana!', seat: 0, patch: (st) => { const ok = st.q.opts[st.q.ans]; st.q.opts = [ok, ...st.q.opts.filter((o) => o !== ok)]; st.q.ans = 0; }, a: { type: 'answer', i: 0 }, wait: 3500 },
     ] };
@@ -174,28 +189,35 @@ export default {
   render(el, s, ctx) {
     const me = ctx.mySeat;
     const myTurn = me === s.turn && !s.over;
-    const size = 100;
-    const R = 41;
+    const dests = myTurn && s.phase === 'move' ? s.dests : [];
     const sqHTML = SQUARES.map((q, i) => {
-      const ang = (i / RING) * Math.PI * 2 - Math.PI / 2;
-      const x = 50 + Math.cos(ang) * R, y = 50 + Math.sin(ang) * R;
-      const c = q.again ? '#495057' : QCATS[q.cat].color;
-      const dest = myTurn && s.phase === 'move' && s.dests.includes(i);
-      return `<button class="sbsq ${q.star ? 'star' : ''} ${dest ? 'dest' : ''}" data-sq="${i}" style="left:${x}%;top:${y}%;--c:${c}" ${dest ? '' : 'tabindex="-1"'}>${q.star ? '⭐' : q.again ? '🎲' : QCATS[q.cat].emoji}</button>`;
+      const [r, c] = cellRC(i);
+      const col = q.again ? '#868e96' : QCATS[q.cat].color;
+      const dest = dests.includes(i);
+      const label = q.again ? '🎲' : QCATS[q.cat].emoji;
+      return `<button class="sbcell ${q.star ? 'star' : ''} ${q.again ? 'again' : ''} ${dest ? 'dest' : ''}" data-sq="${i}" style="grid-row:${r + 1};grid-column:${c + 1};--c:${col}" ${dest ? '' : 'tabindex="-1"'}>
+        <span class="sbemo">${label}</span>${q.star ? '<i class="sbbadge">⭐</i>' : ''}${dest ? '<i class="sbgo">👆</i>' : ''}</button>`;
     }).join('');
-    // fichas: varias en la misma casilla se reparten un poco
+    // fichas encima de su casilla; si hay varias en la misma, se colocan en rejilla
     const toks = s.pos.map((p, k) => {
-      const same = s.pos.slice(0, k).filter((x) => x === p).length;
-      const ang = (p / RING) * Math.PI * 2 - Math.PI / 2;
-      const x = 50 + Math.cos(ang) * (R - 9 - same * 5), y = 50 + Math.sin(ang) * (R - 9 - same * 5);
-      return `<div class="sbtok ${k === s.turn ? 'turn' : ''}" data-flip="tok${k}" data-tok="${k}" style="left:${x}%;top:${y}%;--pc:${PLAYER_COLORS[k]}">${ctx.avatar(k)}</div>`;
+      const same = s.pos.filter((x) => x === p).length, idx = s.pos.slice(0, k).filter((x) => x === p).length;
+      const [x, y] = cellXY(p);
+      const cols = same > 2 ? 3 : same;
+      const dx = same > 1 ? ((idx % cols) - (cols - 1) / 2) * 4.3 : 0, dy = same > 1 ? (Math.floor(idx / cols) - (Math.ceil(same / cols) - 1) / 2) * 4.3 : 0;
+      return `<div class="sbtok ${k === s.turn ? 'turn' : ''} ${same > 1 ? 'small' : ''}" data-flip="tok${k}" data-tok="${k}" style="left:${x + dx}%;top:${y + dy}%;--pc:${PLAYER_COLORS[k]}">${ctx.avatar(k)}</div>`;
     }).join('');
+    // leyenda del centro: qué categoría es cada color y qué estrellas tiene quien juega
+    const seatStars = (k) => { const set = new Set(); s.stars.forEach((st, j) => { if (sameTeam(s, j, k)) st.forEach((c) => set.add(c)); }); return set; };
+    const turnStars = seatStars(s.turn);
+    const legend = `<div class="sblegend">${QCATS.map((c, ci) => `<div class="sbleg ${turnStars.has(ci) ? 'got' : ''}" style="--c:${c.color}"><span>${c.emoji}</span><b>${c.name}</b>${turnStars.has(ci) ? '<i>⭐</i>' : ''}</div>`).join('')}</div>`;
     let center;
     if (s.q && (s.phase === 'ask' || s.phase === 'result')) {
       const cat = QCATS[s.q.cat];
       const canAnswer = myTurn && s.phase === 'ask';
+      const lv = LEVELS.find((l) => l.v === s.q.lv);
+      const starQ = SQUARES[s.pos[s.turn]].star;
       center = `<div class="sbq" style="--c:${cat.color}">
-        <div class="sbqcat">${cat.emoji} ${cat.name}</div>
+        <div class="sbqcat">${cat.emoji} ${cat.name}${lv ? `<span class="sblv">${lv.emoji} ${lv.name}</span>` : ''}${starQ ? '<span class="sblv starq">⭐ ¡Por la estrella!</span>' : ''}</div>
         <div class="sbqtext">${esc(s.q.text)}</div>
         ${s.phase === 'ask' ? '<div class="timerbar" data-timer></div>' : ''}
         <div class="sbopts">${s.q.opts.map((o, i) => {
@@ -205,7 +227,7 @@ export default {
         }).join('')}</div></div>`;
     } else {
       center = `<div class="sbcenter"><button class="die3d" data-roll ${myTurn && s.phase === 'roll' ? '' : 'disabled'} style="--c:${PLAYER_COLORS[s.turn]}">${diceCubeHTML(s.dieVal || 5)}</button>
-        <small>${myTurn && s.phase === 'move' ? '👆 Elige casilla' : ''}</small></div>`;
+        <small>${myTurn && s.phase === 'roll' ? '👆 Toca el dado' : myTurn && s.phase === 'move' ? '👆 Toca una casilla que brilla' : `${ctx.avatar(s.turn)} ${esc(ctx.players[s.turn])}`}</small></div>`;
     }
     const starRow = (k) => QCATS.map((c, ci) => `<i class="sbstar ${s.stars[k].includes(ci) ? 'on' : ''}" style="--c:${c.color}"></i>`).join('');
     let status;
@@ -215,12 +237,12 @@ export default {
     el.innerHTML = `
       <div class="players">${chipsHTML(s, ctx, (i) => `<span class="sbstars">${starRow(i)}</span>`)}</div>
       <div class="status">${status}</div>
-      <div class="sbwrap"><div class="sbboard" style="--sz:${size}">${sqHTML}${toks}<div class="sbmid">${s.phase === 'ask' || s.phase === 'result' ? '' : center}</div></div></div>
-      ${s.phase === 'ask' || s.phase === 'result' ? center : ''}
-      <p class="hint light center">⭐ Necesitas ${s.goal} estrellas</p>
+      <div class="sbwrap"><div class="sbboard">${sqHTML}<div class="sbmid">${s.phase === 'ask' || s.phase === 'result' ? '' : center}${legend}</div>${toks}</div>
+      ${s.phase === 'ask' || s.phase === 'result' ? center.replace('class="sbq"', 'class="sbq over"') : ''}</div>
+      <p class="hint light center">⭐ Necesitas ${s.goal} estrellas · ${(LEVELS.find((l) => l.v === s.level) || { emoji: '🌈', name: 'Mezcla' }).emoji} ${(LEVELS.find((l) => l.v === s.level) || { name: 'Mezcla' }).name}</p>
       ${logHTML(s, ctx, 2)}`;
     const rb = el.querySelector('[data-roll]'); if (rb && !rb.disabled) rb.onclick = () => ctx.send({ type: 'roll' });
-    el.querySelectorAll('.sbsq.dest').forEach((b) => b.onclick = () => ctx.send({ type: 'move', to: +b.dataset.sq }));
+    el.querySelectorAll('.sbcell.dest').forEach((b) => b.onclick = () => ctx.send({ type: 'move', to: +b.dataset.sq }));
     el.querySelectorAll('.sbopt.can').forEach((b) => b.onclick = () => ctx.send({ type: 'answer', i: +b.dataset.ans }));
   },
 
@@ -231,13 +253,12 @@ export default {
       const board = el.querySelector('.sbboard');
       if (tok && board) {
         const br = board.getBoundingClientRect();
-        const R = 41 - 9;
         const frames = [];
+        const [ex, ey] = cellXY(f.to);
         for (let k = 0; k <= f.steps; k++) {
           const p = (f.from + f.dir * k + RING) % RING;
-          const ang = (p / RING) * Math.PI * 2 - Math.PI / 2;
-          const end = (f.to / RING) * Math.PI * 2 - Math.PI / 2;
-          const dx = (Math.cos(ang) - Math.cos(end)) * R / 100 * br.width, dy = (Math.sin(ang) - Math.sin(end)) * R / 100 * br.height;
+          const [px, py] = cellXY(p);
+          const dx = (px - ex) / 100 * br.width, dy = (py - ey) / 100 * br.height;
           frames.push({ transform: `translate(${dx}px, ${dy}px) scale(1)` });
           if (k < f.steps) frames.push({ transform: `translate(${dx}px, ${dy - 14}px) scale(1.15)` });
         }

@@ -838,7 +838,8 @@ function lobbyHTML() {
       ${local ? `<button class="lavatar" data-lavatar="${i}">${p.avatar}</button>` : `<span class="lavatar">${p.avatar}</span>`}
       <div class="grow">${p.bot ? `<b>${esc(p.name)}</b> <small>(máquina)</small>` : local ? `<input class="lname" data-lname="${i}" maxlength="16" value="${esc(p.name)}">` : `<b>${esc(p.name)}</b>${p.pid === r.hostPid ? ' 👑' : ''}${p.pid === me.pid ? ' <small>(tú)</small>' : ''}${p.v && r.hostV && p.v !== r.hostV ? `<div class="verwarn">⚠️ Tiene otra versión (${esc(p.v)}). ¡Actualizad todos a la misma!</div>` : ''}`}</div>
       ${teamChip(r, p, isHost)}
-      ${local && i > 0 ? `<button class="iconbtn" data-rmlocal="${i}">✖</button>` : ''}
+      ${local && i > 0 ? `<button class="btn small rmbtn" data-rmlocal="${i}">✖ Quitar</button>` : ''}
+      ${!local && isHost && p.bot ? `<button class="btn small rmbtn" data-rmbot="${esc(p.pid)}">✖ Quitar</button>` : ''}
     </div>`).join('');
 
   const invite = local ? '' : `
@@ -1244,6 +1245,13 @@ function bind() {
   on('[data-delwish]', (el) => { wishlist.splice(+el.dataset.delwish, 1); LS.set('wishlist', wishlist); render(); });
   on('[data-delfriend]', (el) => { friends.splice(+el.dataset.delfriend, 1); saveFriends(); render(); });
   on('[data-rmlocal]', (el) => { S.room.players.splice(+el.dataset.rmlocal, 1); render(); });
+  on('[data-rmbot]', (el) => {
+    const r = S.room; const i = r.players.findIndex((p) => p.bot && p.pid === el.dataset.rmbot);
+    if (i < 0) return;
+    const p = r.players[i]; r.players.splice(i, 1);
+    if (r.teams) delete r.teams[p.pid];
+    sound.play('click'); toast(`👋 ${p.avatar} ${p.name} sale de la sala`); broadcastRoom();
+  });
   on('[data-lavatar]', (el) => { S.modal = { type: 'avatar', local: +el.dataset.lavatar }; renderModal(); });
   app.querySelectorAll('[data-lname]').forEach((inp) => { inp.oninput = () => { const p = S.room.players[+inp.dataset.lname]; p.name = inp.value.slice(0, 16) || 'Jugador'; if (+inp.dataset.lname === 0) { me.name = p.name; saveMe(); } }; });
 }
