@@ -376,7 +376,7 @@ export function makeMystery(cfg) {
     const ppl = here.map((i, k) => {
       const P = s.people[i];
       const x = here.length === 1 ? 30 : [22, 72][k];
-      return `<button class="mperson ${ui.mt === i ? 'on' : ''}" data-person="${i}" style="left:${x}%"><span class="mface">${P.face}</span>${personSVG(P)}<small>${esc(P.name)}</small></button>`;
+      return `<button class="mperson ${ui.mt === i ? 'on' : ''}" data-person="${i}" style="left:${x}%">${personSVG(P)}<small>${esc(P.name)}</small></button>`;
     }).join('');
     const msg = s.msg ? `<div class="mmsg">${s.msg.who != null ? `<span class="mmface">${s.people[s.msg.who].face}</span>` : '<span class="mmface">🕵️</span>'}<p>${s.msg.who != null ? `<b>${esc(s.people[s.msg.who].name)}:</b> «${esc(s.msg.text)}»` : esc(s.msg.text)}</p></div>` : '';
     // panel de abajo: conversación o mapa

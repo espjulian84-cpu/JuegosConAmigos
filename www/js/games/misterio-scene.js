@@ -232,12 +232,65 @@ export function sceneLayers(place) {
   return (CACHE[key] = res);
 }
 
-// figura de un personaje: cuerpo con abrigo de su color y cara
+// figura de un personaje, dibujada entera (cabeza, cara, sombrero y ropa en el mismo estilo).
+// El pelo y las señas (venda, arañazo, pipa) solo se ven después de observarle: hasta entonces el sombrero lo tapa.
+const SKIN = ['#f1c9a5', '#e0ac85', '#c98e64', '#a86f48', '#f5d5bc', '#8a5534'];
+const HAIR = { rubio: '#e8c25a', moreno: '#3a2416', pelirrojo: '#c2522a', canoso: '#d8d4cc' };
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = (v) => Math.max(0, Math.min(255, Math.round(v * f))); return `#${((c(n >> 16) << 16) | (c((n >> 8) & 255) << 8) | c(n & 255)).toString(16).padStart(6, '0')}`; };
+function hatKind(p) {
+  const r = p.role || '';
+  if (/vigilante|guardia|revisor|capit|comandante|piloto|policía|agente|farero|conserje|botones/.test(r)) return 'cap';
+  if (/cocin/.test(r)) return 'chef';
+  if (/enfermer|monja|doncella/.test(r)) return 'nurse';
+  if (p.s !== 'f' && /mago|director de pista|lord|conde\b|barón|magnate|ilusionista|mayordomo|banquero/.test(r)) return 'top';
+  if (/explor|arqueól|guía|geólog|capataz|cazador|botánic|mecenas de la exp/.test(r)) return 'helmet';
+  if (/payaso/.test(r)) return 'clown';
+  return p.s === 'f' ? 'bonnet' : 'bowler';
+}
 export function personSVG(p) {
-  const c = p.coat || '#444';
-  const skirt = p.s === 'f';
-  return `<svg viewBox="0 78 100 142" class="mfig"><ellipse cx="50" cy="214" rx="34" ry="6" fill="#000" opacity=".35"/>
-    ${skirt ? `<path d="M30 92 L12 205 H88 L70 92z" fill="${c}"/><path d="M30 92 L12 205 H88 L70 92z" fill="#000" opacity=".15" transform="translate(4 0)"/>` : `<rect x="34" y="150" width="13" height="58" fill="#1a1a1a"/><rect x="53" y="150" width="13" height="58" fill="#1a1a1a"/><path d="M28 92 L24 165 H76 L72 92z" fill="${c}"/>`}
-    <path d="M28 92 Q50 78 72 92 L76 130 H24z" fill="${c}"/><path d="M50 86 L44 120 L50 128 L56 120z" fill="#f1e6d0"/>
-    <rect x="16" y="94" width="12" height="62" rx="6" fill="${c}"/><rect x="72" y="94" width="12" height="62" rx="6" fill="${c}"/></svg>`;
+  const c = p.coat || '#444', dk = shade(c, 0.6), lt = shade(c, 1.35);
+  const h = hash(p.name || 'x');
+  const skin = SKIN[h % SKIN.length], skinD = shade(skin, 0.8);
+  const f = p.s === 'f';
+  const o = p.obs || null;
+  const hair = o && HAIR[o.pelo];
+  const hat = hatKind(p);
+  let s = '<ellipse cx="50" cy="214" rx="34" ry="6" fill="#000" opacity=".35"/>';
+  // piernas o falda
+  s += f
+    ? `<path d="M31 104 L14 206 H86 L69 104z" fill="${c}"/><path d="M50 106 L48 206 H86 L69 104z" fill="#000" opacity=".14"/><path d="M14 206 H86" stroke="${dk}" stroke-width="5"/><ellipse cx="38" cy="208" rx="8" ry="4" fill="#1a1a1a"/><ellipse cx="62" cy="208" rx="8" ry="4" fill="#1a1a1a"/>`
+    : `<rect x="35" y="150" width="13" height="56" fill="#22222a"/><rect x="52" y="150" width="13" height="56" fill="#1a1a22"/><ellipse cx="40" cy="207" rx="10" ry="5" fill="#111"/><ellipse cx="60" cy="207" rx="10" ry="5" fill="#111"/><path d="M29 104 L25 168 H75 L71 104z" fill="${c}"/><path d="M50 120 V168" stroke="${dk}" stroke-width="2"/>`;
+  // torso con solapas y botones
+  s += `<path d="M29 104 Q50 90 71 104 L74 140 H26z" fill="${c}"/><path d="M50 98 L42 132 L50 140 L58 132z" fill="${f ? lt : '#f1e6d0'}"/>`;
+  if (!f) s += '<path d="M50 99 l-5 6 h10z" fill="#7a1a1a"/>';
+  s += `<path d="M40 100 L50 128 L44 132z M60 100 L50 128 L56 132z" fill="${dk}" opacity=".7"/><circle cx="50" cy="146" r="2" fill="${dk}"/><circle cx="50" cy="156" r="2" fill="${dk}"/>`;
+  // brazos y manos (con venda o arañazo si ya se ha observado)
+  s += `<path d="M29 106 q-12 6 -13 26 l-1 26" stroke="${c}" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M71 106 q12 6 13 26 l1 26" stroke="${c}" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+  s += `<circle cx="15" cy="162" r="6" fill="${skin}"/><circle cx="85" cy="162" r="6" fill="${skin}"/>`;
+  if (o && o.marca === 'venda') s += '<rect x="78" y="152" width="14" height="6" rx="2" fill="#fff" stroke="#c33" stroke-width=".8"/>';
+  if (o && o.marca === 'arañazo') s += '<path d="M81 159 l8 5 M80 163 l7 4" stroke="#c22" stroke-width="1.5"/>';
+  // cuello y cabeza
+  s += `<rect x="45" y="80" width="10" height="16" fill="${skinD}"/>`;
+  if (hair && f) s += `<path d="M29 60 q-4 30 6 40 h30 q10 -10 6 -40z" fill="${hair}"/>`;
+  s += `<ellipse cx="50" cy="62" rx="18" ry="21" fill="${skin}"/><ellipse cx="32" cy="64" rx="3.5" ry="5" fill="${skinD}"/><ellipse cx="68" cy="64" rx="3.5" ry="5" fill="${skinD}"/>`;
+  if (hair) s += f ? `<path d="M32 58 q2 -18 18 -18 q16 0 18 18 q-8 -8 -18 -6 q-10 -2 -18 6z" fill="${hair}"/>` : `<path d="M32 60 q0 -16 18 -17 q18 1 18 17 l-3 -5 q-15 -6 -30 0z" fill="${hair}"/><rect x="31" y="58" width="4" height="10" fill="${hair}"/><rect x="65" y="58" width="4" height="10" fill="${hair}"/>`;
+  // cara: cejas, ojos, nariz, boca
+  s += `<path d="M39 56 q4 -3 8 0 M53 56 q4 -3 8 0" stroke="#3a2a20" stroke-width="1.6" fill="none"/><ellipse cx="43" cy="61" rx="2.2" ry="2.6" fill="#1a1a1a"/><ellipse cx="57" cy="61" rx="2.2" ry="2.6" fill="#1a1a1a"/><circle cx="43.8" cy="60.2" r=".8" fill="#fff"/><circle cx="57.8" cy="60.2" r=".8" fill="#fff"/>`;
+  s += `<path d="M50 63 q-2 5 1 6" stroke="${skinD}" stroke-width="1.6" fill="none"/>`;
+  s += f ? '<path d="M45 73 q5 3 10 0" stroke="#a33" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="40" cy="68" r="3" fill="#e88" opacity=".35"/><circle cx="60" cy="68" r="3" fill="#e88" opacity=".35"/>' : '<path d="M45 74 q5 2 10 0" stroke="#6a3a2a" stroke-width="2" fill="none" stroke-linecap="round"/>';
+  if (!f && h % 3 === 0) s += `<path d="M42 70 q8 -4 16 0 q-8 3 -16 0z" fill="${hair || '#3a2a20'}"/>`; // bigote
+  if (h % 4 === 1) s += '<circle cx="43" cy="61" r="5" fill="none" stroke="#c9a54a" stroke-width="1.3"/><circle cx="57" cy="61" r="5" fill="none" stroke="#c9a54a" stroke-width="1.3"/><path d="M48 61 h4" stroke="#c9a54a" stroke-width="1.3"/>'; // gafas
+  if (o && o.tabaco === 'pipa') s += '<path d="M54 73 h10 v-5 h5 v8 q-2 3 -6 0 h-9z" fill="#5a3a1a"/>';
+  if (o && (o.tabaco === 'cigarrillos' || o.tabaco === 'puros')) s += `<rect x="54" y="72" width="${o.tabaco === 'puros' ? 13 : 11}" height="${o.tabaco === 'puros' ? 3.5 : 2}" fill="${o.tabaco === 'puros' ? '#6a4a2a' : '#eee'}"/><circle cx="${o.tabaco === 'puros' ? 68 : 66}" cy="73" r="1.5" fill="#f63"/>`;
+  // sombrero
+  const hc = shade(c, 0.45);
+  if (hat === 'bowler') s += `<ellipse cx="50" cy="47" rx="26" ry="5" fill="${hc}"/><path d="M33 47 q0 -20 17 -20 q17 0 17 20z" fill="${hc}"/><path d="M33 44 h34" stroke="#000" stroke-width="3" opacity=".4"/>`;
+  if (hat === 'top') s += `<ellipse cx="50" cy="46" rx="26" ry="5" fill="#141414"/><rect x="35" y="14" width="30" height="32" fill="#1a1a1a"/><rect x="35" y="38" width="30" height="5" fill="#7a1a1a"/>`;
+  if (hat === 'bonnet') s += `<path d="M28 64 q-4 -30 22 -32 q26 2 22 32 q-6 -18 -22 -20 q-16 2 -22 20z" fill="${lt}"/><path d="M30 60 q20 -14 40 0" stroke="${dk}" stroke-width="3" fill="none"/><path d="M33 70 q-2 12 6 18 M67 70 q2 12 -6 18" stroke="${dk}" stroke-width="2.5" fill="none"/><circle cx="68" cy="44" r="5" fill="#e07a9a"/>`;
+  if (hat === 'cap') s += `<path d="M32 48 q0 -16 18 -16 q18 0 18 16z" fill="#1f2a4a"/><path d="M30 48 h40 l-4 4 h-32z" fill="#111"/><circle cx="50" cy="40" r="3" fill="#d4af37"/>`;
+  if (hat === 'chef') s += '<rect x="35" y="36" width="30" height="12" fill="#fafafa"/><circle cx="38" cy="30" r="9" fill="#fff"/><circle cx="50" cy="26" r="10" fill="#fff"/><circle cx="62" cy="30" r="9" fill="#fff"/>';
+  if (hat === 'nurse') s += '<path d="M33 46 l4 -12 h26 l4 12z" fill="#fafafa"/><path d="M47 37 h6 M50 34 v6" stroke="#c22" stroke-width="2"/>';
+  if (hat === 'helmet') s += `<ellipse cx="50" cy="48" rx="28" ry="6" fill="#d8c8a0"/><path d="M32 48 q0 -22 18 -22 q18 0 18 22z" fill="#e8dcb8"/><path d="M33 44 h34" stroke="#8a6a3a" stroke-width="3"/>`;
+  if (hat === 'clown') s += '<path d="M38 44 L50 12 L62 44z" fill="#e04a4a"/><circle cx="50" cy="12" r="4" fill="#ffd34d"/><circle cx="50" cy="67" r="4" fill="#e22"/>';
+  return `<svg viewBox="0 8 100 212" class="mfig">${s}</svg>`;
 }
