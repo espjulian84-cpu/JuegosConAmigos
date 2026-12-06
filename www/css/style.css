@@ -945,9 +945,10 @@ canvas.race { display: block; width: 100%; height: min(62vh, 560px); touch-actio
 .sbopt.can:active { transform: scale(.98); }
 .sbopt.right { background: #b2f2bb; } .sbopt.wrong { background: #ffc9c9; }
 .sbopt:disabled { color: inherit; opacity: 1; }
-.sbstars { display: inline-flex; gap: 2px; }
-.sbstar { width: 11px; height: 11px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background: rgba(0,0,0,.15); display: inline-block; }
-.sbstar.on { background: var(--c); }
+.sbstars { display: inline-flex; gap: 2px; align-items: center; }
+.sbstar { width: 15px; height: 15px; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); background: rgba(0,0,0,.15); display: inline-block; }
+.sbstar.on { background: var(--c); filter: drop-shadow(0 0 2px #ffd43b); }
+.sbcount { font-style: normal; font-weight: 800; font-size: .75rem; margin-left: 3px; }
 .flystar { font-size: 44px; filter: drop-shadow(0 0 8px var(--c)); }
 
 /* ============ Dibuja y adivina ============ */
@@ -1091,7 +1092,13 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .sbleg { display: flex; align-items: center; gap: 4px; background: var(--c); color: #fff; border-radius: 9px; padding: 3px 6px; font-size: clamp(.58rem, 2.6vw, .75rem); line-height: 1.1; min-width: 0; opacity: .9; }
 .sbleg b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbleg.got { opacity: 1; box-shadow: 0 0 0 2px #ffd43b; }
-.sbleg i { font-style: normal; }
+.sbleg i { font-style: normal; font-size: .85em; }
+.sbleg.miss { opacity: .55; }
+.sbleg.miss i { background: rgba(0,0,0,.25); border-radius: 6px; padding: 0 4px; }
+.sblegtit { width: 100%; text-align: center; font-size: clamp(.65rem, 2.8vw, .85rem); font-weight: 700; margin-bottom: 3px; }
+.sbcell.star.have { box-shadow: 0 0 0 2px #adb5bd, inset 0 -3px 0 rgba(0,0,0,.2); filter: saturate(.35) brightness(.9); }
+.sbcell.star.need { animation: sbneed 1.6s ease-in-out infinite; }
+@keyframes sbneed { 0%,100% { box-shadow: 0 0 0 3px #ffd43b, 0 0 4px 2px rgba(255,212,59,.5); } 50% { box-shadow: 0 0 0 3px #ffd43b, 0 0 12px 5px rgba(255,212,59,.9); } }
 .sbtok { position: absolute; transform: translate(-50%, -50%); width: 9.5%; aspect-ratio: 1; border-radius: 50%; background: var(--pc); border: 3px solid #fff; display: grid; place-items: center; font-size: clamp(.8rem, 3.8vw, 1.2rem); box-shadow: 0 3px 5px rgba(0,0,0,.45); z-index: 3; pointer-events: none; }
 .sbtok.small { width: 6.5%; border-width: 2px; font-size: clamp(.6rem, 2.6vw, .85rem); }
 .sbtok.turn { z-index: 4; }
@@ -1111,3 +1118,14 @@ body.haschat .toast { bottom: calc(110px + var(--sab)); }
 .sa-tag.ok { background: #d3f9d8; } .sa-tag.unk { background: #fff3bf; } .sa-tag.bad { background: #ffe3e3; color: #c92a2a; font-weight: 800; }
 .sa-vote.ok { background: #e7f5ff; color: #1864ab; font-weight: 700; }
 .sa-vote.ok.on { background: #a5d8ff; }
+/* Sabelotodo: tableros de 7, 9 u 11 casillas de lado */
+.sbboard { grid-template-columns: repeat(var(--side, 7), 1fr); grid-template-rows: repeat(var(--side, 7), 1fr); width: min(96vw, 460px); gap: 2px; padding: 5px; }
+.sbmid { grid-row: 2 / -2; grid-column: 2 / -2; }
+.sbboard[style*="--side:9"] .sbemo { font-size: clamp(.8rem, 4vw, 1.15rem); }
+.sbboard[style*="--side:9"] .sbcell.star .sbemo { font-size: clamp(1rem, 4.8vw, 1.4rem); }
+.sbboard[style*="--side:11"] .sbemo { font-size: clamp(.65rem, 3.2vw, .95rem); }
+.sbboard[style*="--side:11"] .sbcell.star .sbemo { font-size: clamp(.8rem, 4vw, 1.15rem); }
+.sbboard[style*="--side:11"] .sbbadge, .sbboard[style*="--side:9"] .sbbadge { font-size: clamp(.6rem, 2.8vw, .85rem); top: -5px; right: -4px; }
+.sbcell { border-radius: 8px; }
+.sbtok.mini { width: 7.5%; border-width: 2px; font-size: clamp(.65rem, 3vw, .95rem); }
+.sbtok.mini.small { width: 5.2%; font-size: clamp(.5rem, 2.2vw, .7rem); }

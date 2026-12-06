@@ -4,21 +4,25 @@ import { QCATS, QUESTIONS, LEVELS } from './preguntas.js';
 
 // Sabelotodo: tira el dado, avanza por el borde del tablero cuadrado y acierta preguntas. En las 6 casillas
 // grandes con ⭐ ganas la estrella de ese color. Gana quien consiga antes las estrellas pedidas.
-const RING = 24; // el borde de un tablero de 7×7
-const STAR_AT = { 0: 0, 6: 1, 9: 2, 12: 3, 18: 4, 21: 5 }; // esquinas y centro de los lados
-const SQUARES = Array.from({ length: RING }, (_, i) => {
-  if (i in STAR_AT) return { cat: STAR_AT[i], star: true };
-  if (i === 3 || i === 15) return { again: true };
-  return { cat: (i * 5 + 1) % 6 };
-});
-// casilla i -> fila y columna del tablero (empieza arriba a la izquierda y va en el sentido del reloj)
-export function cellRC(i) {
-  if (i <= 6) return [0, i];
-  if (i <= 12) return [i - 6, 6];
-  if (i <= 18) return [6, 18 - i];
-  return [24 - i, 0];
+// El tablero es el borde de un cuadrado de LADO×LADO casillas (7 → 24 casillas, 9 → 32, 11 → 40).
+const BOARDS = {};
+export function boardOf(side = 7) {
+  if (BOARDS[side]) return BOARDS[side];
+  const L = side - 1, RING = 4 * L, h = L / 2;
+  // estrellas en las esquinas y en el centro de los lados izquierdo y derecho; dados en el centro de arriba y abajo
+  const STAR_AT = { 0: 0, [L]: 1, [L + h]: 2, [2 * L]: 3, [3 * L]: 4, [3 * L + h]: 5 };
+  const AGAIN = new Set([h, 2 * L + h]);
+  const SQUARES = Array.from({ length: RING }, (_, i) => {
+    if (i in STAR_AT) return { cat: STAR_AT[i], star: true };
+    if (AGAIN.has(i)) return { again: true };
+    return { cat: (i * 5 + 1) % 6 };
+  });
+  // casilla i -> fila y columna (empieza arriba a la izquierda y va en el sentido del reloj)
+  const cellRC = (i) => (i <= L ? [0, i] : i <= 2 * L ? [i - L, L] : i <= 3 * L ? [L, 3 * L - i] : [RING - i, 0]);
+  const cellXY = (i) => { const [r, c] = cellRC(i); return [(c + 0.5) / side * 100, (r + 0.5) / side * 100]; };
+  return (BOARDS[side] = { side, RING, SQUARES, cellRC, cellXY });
 }
-const cellXY = (i) => { const [r, c] = cellRC(i); return [(c + 0.5) / 7 * 100, (r + 0.5) / 7 * 100]; };
+const B = (s) => boardOf(s.side || 7);
 
 function teamStars(s, seat) {
   const set = new Set();
@@ -58,6 +62,7 @@ export default {
   blurb: '450 preguntas de geografía, cine, historia, ciencia, deportes y arte, en tres niveles. ¡Consigue las estrellas de colores!',
   options: [
     { id: 'level', label: '🎚️ Dificultad', type: 'choice', def: 2, choices: [{ v: 1, label: '🟢 Fácil' }, { v: 2, label: '🟡 Normal' }, { v: 3, label: '🔴 Difícil' }, { v: 0, label: '🌈 Mezcla' }] },
+    { id: 'side', label: '🛣️ Tablero', type: 'choice', def: 9, choices: [{ v: 7, label: 'Corto (24 casillas)' }, { v: 9, label: 'Normal (32)' }, { v: 11, label: 'Largo (40)' }] },
     { id: 'goal', label: '⭐ Estrellas para ganar', type: 'choice', def: 4, choices: [{ v: 3, label: '3 (rápida)' }, { v: 4, label: '4' }, { v: 6, label: '6 (todas)' }] },
     { id: 'time', label: '⏱️ Tiempo para contestar', type: 'choice', def: 25, choices: [{ v: 15, label: '15 s' }, { v: 25, label: '25 s' }, { v: 45, label: '45 s' }] },
   ],
@@ -73,7 +78,7 @@ export default {
 
   setup(n, opts = {}) {
     const o = opts.options || {};
-    return { n, pos: Array(n).fill(0), stars: Array.from({ length: n }, () => []), turn: 0, phase: 'roll', goal: o.goal || 4, level: o.level ?? 2, qMs: (o.time || 25) * 1000, used: QCATS.map(() => []), v: 0, teams: opts.teams || null, log: ['¡Que empiecen las preguntas!'], q: null, dieVal: 5 };
+    return { n, pos: Array(n).fill(0), stars: Array.from({ length: n }, () => []), turn: 0, phase: 'roll', side: o.side || 9, goal: o.goal || 4, level: o.level ?? 2, qMs: (o.time || 25) * 1000, used: QCATS.map(() => []), v: 0, teams: opts.teams || null, log: ['¡Que empiecen las preguntas!'], q: null, dieVal: 5 };
   },
   turnOf: (s) => (s.over ? null : s.turn),
   isOver: (s) => !!s.over,
@@ -106,6 +111,7 @@ export default {
       const d = die();
       s.dieVal = d; s.rollId = s.v;
       const p = s.pos[seat];
+      const { RING } = B(s);
       s.dests = [...new Set([(p + d) % RING, (p - d + RING) % RING])];
       s.phase = 'move';
       pushLog(s, `{${seat}} saca un ${d}`);
@@ -115,8 +121,8 @@ export default {
       if (s.phase !== 'move' || !s.dests.includes(a.to)) fail('Ahí no puedes ir');
       const from = s.pos[seat];
       s.pos[seat] = a.to;
-      const sq = SQUARES[a.to];
-      const fwd = (a.to - from + RING) % RING === s.dieVal;
+      const sq = B(s).SQUARES[a.to];
+      const fwd = (a.to - from + B(s).RING) % B(s).RING === s.dieVal;
       s.fx = { id: s.v, type: 'move', seat, from, to: a.to, dir: fwd ? 1 : -1, steps: s.dieVal, noFlip: [`tok${seat}`] };
       if (sq.again) {
         s.phase = 'roll'; s.dests = null;
@@ -134,7 +140,7 @@ export default {
       s.phase = 'result';
       s.resultOk = ok;
       s.timer = { id: `n${s.v}`, ms: ok ? 2200 : 3000, action: { type: 'next' } };
-      const sq = SQUARES[s.pos[seat]];
+      const sq = B(s).SQUARES[s.pos[seat]];
       const cat = QCATS[s.q.cat];
       if (ok) {
         pushLog(s, `✅ {${seat}} acierta (${cat.name})`);
@@ -162,7 +168,7 @@ export default {
     if (s.phase === 'move') {
       // prefiere una estrella que no tenga, luego cualquier pregunta
       const mine = teamStars(s, seat);
-      const score = (d) => { const q = SQUARES[d]; return q.star && !mine.includes(q.cat) ? 3 : q.again ? 2 : 1; };
+      const score = (d) => { const q = B(s).SQUARES[d]; return q.star && !mine.includes(q.cat) ? 3 : q.again ? 2 : 1; };
       const best = s.dests.slice().sort((x, y) => score(y) - score(x))[0];
       return { type: 'move', to: best };
     }
@@ -176,7 +182,7 @@ export default {
   botDelay: (s) => (s.phase === 'ask' ? 2500 + Math.random() * 3000 : 1100),
 
   demo() {
-    const s = this.setup(2, { options: { goal: 1 } });
+    const s = this.setup(2, { options: { goal: 1, side: 7 } });
     s.pos = [4, 0];
     return { state: s, steps: [
       { say: 'Ana tira el dado…', seat: 0, a: { type: 'roll' }, wait: 2400 },
@@ -190,26 +196,31 @@ export default {
     const me = ctx.mySeat;
     const myTurn = me === s.turn && !s.over;
     const dests = myTurn && s.phase === 'move' ? s.dests : [];
+    const { SQUARES, cellRC, cellXY, side } = B(s);
+    // estrellas de quien mira (o de quien juega en modo local / espectador)
+    const seatStars = (k) => { const set = new Set(); s.stars.forEach((st, j) => { if (sameTeam(s, j, k)) st.forEach((c) => set.add(c)); }); return set; };
+    const who = ctx.local || me == null || me < 0 ? s.turn : me;
+    const have = seatStars(who);
     const sqHTML = SQUARES.map((q, i) => {
       const [r, c] = cellRC(i);
+      const stCls = q.star ? (have.has(q.cat) ? 'have' : 'need') : '';
       const col = q.again ? '#868e96' : QCATS[q.cat].color;
       const dest = dests.includes(i);
       const label = q.again ? '🎲' : QCATS[q.cat].emoji;
-      return `<button class="sbcell ${q.star ? 'star' : ''} ${q.again ? 'again' : ''} ${dest ? 'dest' : ''}" data-sq="${i}" style="grid-row:${r + 1};grid-column:${c + 1};--c:${col}" ${dest ? '' : 'tabindex="-1"'}>
-        <span class="sbemo">${label}</span>${q.star ? '<i class="sbbadge">⭐</i>' : ''}${dest ? '<i class="sbgo">👆</i>' : ''}</button>`;
+      return `<button class="sbcell ${q.star ? 'star' : ''} ${stCls} ${q.again ? 'again' : ''} ${dest ? 'dest' : ''}" data-sq="${i}" style="grid-row:${r + 1};grid-column:${c + 1};--c:${col}" ${dest ? '' : 'tabindex="-1"'}>
+        <span class="sbemo">${label}</span>${q.star ? `<i class="sbbadge">${stCls === 'have' ? '✅' : '⭐'}</i>` : ''}${dest ? '<i class="sbgo">👆</i>' : ''}</button>`;
     }).join('');
     // fichas encima de su casilla; si hay varias en la misma, se colocan en rejilla
     const toks = s.pos.map((p, k) => {
       const same = s.pos.filter((x) => x === p).length, idx = s.pos.slice(0, k).filter((x) => x === p).length;
       const [x, y] = cellXY(p);
       const cols = same > 2 ? 3 : same;
-      const dx = same > 1 ? ((idx % cols) - (cols - 1) / 2) * 4.3 : 0, dy = same > 1 ? (Math.floor(idx / cols) - (Math.ceil(same / cols) - 1) / 2) * 4.3 : 0;
-      return `<div class="sbtok ${k === s.turn ? 'turn' : ''} ${same > 1 ? 'small' : ''}" data-flip="tok${k}" data-tok="${k}" style="left:${x + dx}%;top:${y + dy}%;--pc:${PLAYER_COLORS[k]}">${ctx.avatar(k)}</div>`;
+      const dx = same > 1 ? ((idx % cols) - (cols - 1) / 2) * (30 / side) : 0, dy = same > 1 ? (Math.floor(idx / cols) - (Math.ceil(same / cols) - 1) / 2) * (30 / side) : 0;
+      return `<div class="sbtok ${k === s.turn ? 'turn' : ''} ${same > 1 ? 'small' : ''} ${side > 7 ? 'mini' : ''}" data-flip="tok${k}" data-tok="${k}" style="left:${x + dx}%;top:${y + dy}%;--pc:${PLAYER_COLORS[k]}">${ctx.avatar(k)}</div>`;
     }).join('');
     // leyenda del centro: qué categoría es cada color y qué estrellas tiene quien juega
-    const seatStars = (k) => { const set = new Set(); s.stars.forEach((st, j) => { if (sameTeam(s, j, k)) st.forEach((c) => set.add(c)); }); return set; };
-    const turnStars = seatStars(s.turn);
-    const legend = `<div class="sblegend">${QCATS.map((c, ci) => `<div class="sbleg ${turnStars.has(ci) ? 'got' : ''}" style="--c:${c.color}"><span>${c.emoji}</span><b>${c.name}</b>${turnStars.has(ci) ? '<i>⭐</i>' : ''}</div>`).join('')}</div>`;
+    const whoTxt = who === me && !ctx.local ? 'Tus estrellas' : `Estrellas de ${esc(ctx.players[who])}`;
+    const legend = `<div class="sblegtit">⭐ ${whoTxt}: <b>${have.size}</b> de ${s.goal}</div><div class="sblegend">${QCATS.map((c, ci) => `<div class="sbleg ${have.has(ci) ? 'got' : 'miss'}" style="--c:${c.color}"><span>${c.emoji}</span><b>${c.name}</b><i>${have.has(ci) ? '✅' : 'falta'}</i></div>`).join('')}</div>`;
     let center;
     if (s.q && (s.phase === 'ask' || s.phase === 'result')) {
       const cat = QCATS[s.q.cat];
@@ -229,7 +240,7 @@ export default {
       center = `<div class="sbcenter"><button class="die3d" data-roll ${myTurn && s.phase === 'roll' ? '' : 'disabled'} style="--c:${PLAYER_COLORS[s.turn]}">${diceCubeHTML(s.dieVal || 5)}</button>
         <small>${myTurn && s.phase === 'roll' ? '👆 Toca el dado' : myTurn && s.phase === 'move' ? '👆 Toca una casilla que brilla' : `${ctx.avatar(s.turn)} ${esc(ctx.players[s.turn])}`}</small></div>`;
     }
-    const starRow = (k) => QCATS.map((c, ci) => `<i class="sbstar ${s.stars[k].includes(ci) ? 'on' : ''}" style="--c:${c.color}"></i>`).join('');
+    const starRow = (k) => { const h = seatStars(k); return QCATS.map((c, ci) => `<i class="sbstar ${h.has(ci) ? 'on' : ''}" style="--c:${c.color}" title="${c.name}"></i>`).join('') + `<em class="sbcount">${h.size}/${s.goal}</em>`; };
     let status;
     if (s.over) status = `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`;
     else if (myTurn) status = s.phase === 'roll' ? '👉 ¡Te toca! Tira el dado' : s.phase === 'move' ? '👉 Elige hacia dónde moverte' : s.phase === 'ask' ? '🤔 ¡Contesta!' : s.resultOk ? '✅ ¡Bien! Vuelves a tirar' : '❌ Fallaste';
@@ -237,7 +248,7 @@ export default {
     el.innerHTML = `
       <div class="players">${chipsHTML(s, ctx, (i) => `<span class="sbstars">${starRow(i)}</span>`)}</div>
       <div class="status">${status}</div>
-      <div class="sbwrap"><div class="sbboard">${sqHTML}<div class="sbmid">${s.phase === 'ask' || s.phase === 'result' ? '' : center}${legend}</div>${toks}</div>
+      <div class="sbwrap"><div class="sbboard" style="--side:${side}">${sqHTML}<div class="sbmid">${s.phase === 'ask' || s.phase === 'result' ? '' : center}${legend}</div>${toks}</div>
       ${s.phase === 'ask' || s.phase === 'result' ? center.replace('class="sbq"', 'class="sbq over"') : ''}</div>
       <p class="hint light center">⭐ Necesitas ${s.goal} estrellas · ${(LEVELS.find((l) => l.v === s.level) || { emoji: '🌈', name: 'Mezcla' }).emoji} ${(LEVELS.find((l) => l.v === s.level) || { name: 'Mezcla' }).name}</p>
       ${logHTML(s, ctx, 2)}`;
@@ -254,6 +265,7 @@ export default {
       if (tok && board) {
         const br = board.getBoundingClientRect();
         const frames = [];
+        const { cellXY, RING } = B(ctx.state);
         const [ex, ey] = cellXY(f.to);
         for (let k = 0; k <= f.steps; k++) {
           const p = (f.from + f.dir * k + RING) % RING;
