@@ -309,10 +309,10 @@ const RT = {
         return p.life > 0;
       });
       // coches (primero los de detrás)
-      cars.map((c, k) => k).sort((a, b) => (a === this.me) - (b === this.me)).forEach((k) => drawCar(g, cars[k], PLAYER_COLORS[k % 6], k === this.me));
+      cars.map((c, k) => k).sort((a, b) => (a === this.me) - (b === this.me)).forEach((k) => drawCar(g, cars[k], PLAYER_COLORS[k % 6], k === this.me, k + 1, performance.now()));
       // nombres
       g.font = '700 13px "Baloo 2", system-ui'; g.textAlign = 'center';
-      cars.forEach((c, k) => { const nm = this.nameOf(k) || ''; g.fillStyle = 'rgba(0,0,0,.55)'; const w = g.measureText(nm).width + 10; g.fillRect(c[0] - w / 2, c[1] - 36, w, 16); g.fillStyle = '#fff'; g.fillText(nm, c[0], c[1] - 24); });
+      cars.forEach((c, k) => { const nm = this.nameOf(k) || ''; g.fillStyle = 'rgba(0,0,0,.55)'; const w = g.measureText(nm).width + 10; const ny = k === this.me ? 58 : 40; g.fillRect(c[0] - w / 2, c[1] - ny, w, 16); g.fillStyle = '#fff'; g.fillText(nm, c[0], c[1] - ny + 12); });
       g.restore();
       // minimapa
       drawMinimap(g, snap, W, this.me);
@@ -350,25 +350,115 @@ function sparks(x, y) {
   return Array.from({ length: 14 }, () => ({ x, y, vx: (Math.random() - 0.5) * 300, vy: (Math.random() - 0.5) * 300, life: 20, max: 20, kind: 'spark' }));
 }
 
-function drawCar(g, c, color, mine) {
-  const [x, y, a] = c;
+// el bólido: carrocería de competición dibujada una vez por color (sprite) + efectos en vivo
+const SPRITES = {};
+function carSprite(color, num) {
+  const key = color + num;
+  if (SPRITES[key]) return SPRITES[key];
+  const S = 4, cv = document.createElement('canvas');
+  cv.width = 56 * S; cv.height = 36 * S;
+  const g = cv.getContext('2d');
+  g.scale(S, S); g.translate(26, 18); // el morro mira a +x
+  const dark = shadeHex(color, -0.55), mid = shadeHex(color, -0.25), light = shadeHex(color, 0.45);
+  // ruedas anchas (asoman por fuera)
+  const wheel = (x, y, w, h) => { g.fillStyle = '#111'; roundRect(g, x, y, w, h, 1.6); g.fill(); g.fillStyle = '#3a3a3a'; for (let i = 1; i < w; i += 2) g.fillRect(x + i, y + 0.6, 0.8, h - 1.2); g.fillStyle = '#9aa'; g.fillRect(x + w / 2 - 1, y + h / 2 - 0.6, 2, 1.2); };
+  wheel(9, -13, 9, 4.5); wheel(9, 8.5, 9, 4.5); wheel(-15, -14, 10, 5.5); wheel(-15, 8.5, 10, 5.5);
+  // alerón delantero
+  g.fillStyle = dark; roundRect(g, 19, -11, 4, 22, 1.5); g.fill();
+  g.fillStyle = '#111'; g.fillRect(21.5, -11, 1.5, 22);
+  // carrocería en cuña
+  g.beginPath();
+  g.moveTo(25, 0);
+  g.bezierCurveTo(24, -4, 20, -6, 14, -7);
+  g.bezierCurveTo(9, -8, 6, -10.5, 1, -10.5);
+  g.lineTo(-12, -10.5);
+  g.bezierCurveTo(-17, -10.5, -20, -9, -20, -6);
+  g.lineTo(-20, 6);
+  g.bezierCurveTo(-20, 9, -17, 10.5, -12, 10.5);
+  g.lineTo(1, 10.5);
+  g.bezierCurveTo(6, 10.5, 9, 8, 14, 7);
+  g.bezierCurveTo(20, 6, 24, 4, 25, 0);
+  g.closePath();
+  const body = g.createLinearGradient(0, -11, 0, 11);
+  body.addColorStop(0, light); body.addColorStop(0.35, color); body.addColorStop(0.7, mid); body.addColorStop(1, dark);
+  g.fillStyle = body; g.fill();
+  g.lineWidth = 0.8; g.strokeStyle = 'rgba(0,0,0,.6)'; g.stroke();
+  g.save(); g.clip();
+  // franjas de carreras dobles
+  g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(-21, -3.4, 47, 2); g.fillRect(-21, 1.4, 47, 2);
+  g.fillStyle = 'rgba(20,20,20,.85)'; g.fillRect(-21, -1.4, 47, 0.5); g.fillRect(-21, 0.9, 47, 0.5);
+  // tomas de aire laterales
+  g.fillStyle = 'rgba(0,0,0,.65)';
+  for (const sy of [-1, 1]) { g.beginPath(); g.moveTo(-2, sy * 10.5); g.lineTo(-10, sy * 10.5); g.lineTo(-8, sy * 7.5); g.lineTo(-3, sy * 8); g.closePath(); g.fill(); }
+  // brillo
+  const gl = g.createLinearGradient(0, -11, 0, 0); gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gl; g.fillRect(-20, -11, 45, 5);
+  g.restore();
+  // cabina de cristal tintado
+  g.beginPath(); g.moveTo(10, 0); g.bezierCurveTo(9, -5, 4, -6.5, -2, -6.5); g.lineTo(-6, -6); g.bezierCurveTo(-9, -5, -9, 5, -6, 6); g.lineTo(-2, 6.5); g.bezierCurveTo(4, 6.5, 9, 5, 10, 0); g.closePath();
+  const glass = g.createLinearGradient(-8, -6, 10, 6); glass.addColorStop(0, '#0b1420'); glass.addColorStop(0.55, '#1d3550'); glass.addColorStop(1, '#0b1420');
+  g.fillStyle = glass; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 0.7; g.stroke();
+  g.fillStyle = 'rgba(170,220,255,.55)'; g.beginPath(); g.moveTo(8, -1.5); g.quadraticCurveTo(6, -5, 1, -5.4); g.lineTo(2.5, -3.6); g.quadraticCurveTo(6, -3, 8, -1.5); g.fill();
+  // piloto con casco
+  g.fillStyle = '#f1f3f5'; g.beginPath(); g.arc(-2, 0, 3.1, 0, 7); g.fill();
+  g.fillStyle = color; g.fillRect(-4.6, -0.8, 5.2, 1.6);
+  g.fillStyle = '#111'; g.beginPath(); g.arc(-0.3, 0, 1.6, -1.2, 1.2); g.fill();
+  // dorsal en el morro
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(16, 0, 3.4, 0, 7); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 0.6; g.stroke();
+  g.save(); g.translate(16, 0); g.rotate(-Math.PI / 2); g.fillStyle = '#111'; g.font = '800 5px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, 0, 0.3); g.restore();
+  // faros afilados
+  g.fillStyle = '#fffbe0';
+  for (const sy of [-1, 1]) { g.beginPath(); g.moveTo(21, sy * 3.6); g.lineTo(17.5, sy * 6.2); g.lineTo(16.5, sy * 5.4); g.lineTo(20, sy * 3); g.closePath(); g.fill(); }
+  // alerón trasero con soportes
+  g.fillStyle = '#111'; g.fillRect(-21, -4, 3, 1.4); g.fillRect(-21, 2.6, 3, 1.4);
+  const wing = g.createLinearGradient(-26, 0, -21, 0); wing.addColorStop(0, dark); wing.addColorStop(1, mid);
+  g.fillStyle = wing; roundRect(g, -25.5, -12.5, 4.5, 25, 1.2); g.fill();
+  g.fillStyle = '#111'; g.fillRect(-26, -13, 5.5, 2); g.fillRect(-26, 11, 5.5, 2);
+  g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-24.5, -10.5, 1, 21);
+  // pilotos traseros y escapes
+  g.fillStyle = '#ff2b2b'; g.fillRect(-20.4, -8, 1.2, 4); g.fillRect(-20.4, 4, 1.2, 4);
+  g.fillStyle = '#555'; g.beginPath(); g.arc(-20.2, -1.6, 1.1, 0, 7); g.arc(-20.2, 1.6, 1.1, 0, 7); g.fill();
+  SPRITES[key] = cv;
+  return cv;
+}
+export function drawCar(g, c, color, mine, num, t) {
+  const [x, y, a] = c, v = c[7] || 0;
   g.save();
   g.translate(x, y); g.rotate(a);
-  g.fillStyle = 'rgba(0,0,0,.35)'; roundRect(g, -17, -9, 38, 22, 6); g.fill(); // sombra
-  g.fillStyle = '#222';
-  [[-12, -12], [8, -12], [-12, 8], [8, 8]].forEach(([wx, wy]) => roundRect(g, wx, wy, 10, 5, 2) || g.fill());
-  const grd = g.createLinearGradient(0, -10, 0, 10);
-  grd.addColorStop(0, shadeHex(color, 0.35)); grd.addColorStop(0.5, color); grd.addColorStop(1, shadeHex(color, -0.4));
-  g.fillStyle = grd; roundRect(g, -18, -10, 36, 20, 7); g.fill();
-  g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.5; g.stroke();
-  g.fillStyle = '#1c2a3a'; roundRect(g, 0, -7, 9, 14, 3); g.fill(); // parabrisas
-  g.fillStyle = 'rgba(160,210,255,.55)'; roundRect(g, 1.5, -5.5, 3, 11, 1.5); g.fill();
-  g.fillStyle = shadeHex(color, 0.2); roundRect(g, -10, -6, 9, 12, 3); g.fill(); // techo
-  g.fillStyle = '#fff3bf'; g.fillRect(16, -8, 2.5, 4); g.fillRect(16, 4, 2.5, 4); // faros
-  g.fillStyle = '#fa5252'; g.fillRect(-18.5, -8, 2, 4); g.fillRect(-18.5, 4, 2, 4);
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(-16, -1.2, 30, 2.4); // raya
+  // luz de neón bajo el coche
+  const neon = g.createRadialGradient(0, 0, 4, 0, 0, 30);
+  neon.addColorStop(0, color); neon.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalAlpha = mine ? 0.55 + 0.15 * Math.sin(t / 180) : 0.4; g.fillStyle = neon; g.beginPath(); g.ellipse(0, 0, 32, 20, 0, 0, 7); g.fill();
+  g.globalAlpha = 1;
+  // sombra
+  g.fillStyle = 'rgba(0,0,0,.38)'; roundRect(g, -23, -10, 48, 24, 8); g.fill();
+  // haces de los faros
+  if (v > 20) {
+    const beam = g.createLinearGradient(22, 0, 70, 0); beam.addColorStop(0, 'rgba(255,250,210,.35)'); beam.addColorStop(1, 'rgba(255,250,210,0)');
+    g.fillStyle = beam; for (const sy of [-1, 1]) { g.beginPath(); g.moveTo(20, sy * 4.5); g.lineTo(68, sy * 15); g.lineTo(68, sy * -2); g.closePath(); g.fill(); }
+  }
+  // llamas del escape a toda velocidad
+  if (v > 190) {
+    const k = Math.min(1, (v - 190) / 140), len = 10 + k * 18 + Math.random() * 8;
+    // estelas de velocidad
+    g.strokeStyle = color; g.lineCap = 'round';
+    for (const sy of [-9, 9]) { const tr = g.createLinearGradient(-22, 0, -22 - 40 * k, 0); tr.addColorStop(0, 'rgba(255,255,255,.5)'); tr.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = tr; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-22, sy); g.lineTo(-22 - 40 * k, sy); g.stroke(); }
+    for (const sy of [-1.6, 1.6]) {
+      const fl = g.createLinearGradient(-21, 0, -21 - len, 0);
+      fl.addColorStop(0, '#fff'); fl.addColorStop(0.25, '#7cc4ff'); fl.addColorStop(0.6, '#ff8c1a'); fl.addColorStop(1, 'rgba(255,60,0,0)');
+      g.fillStyle = fl; g.beginPath(); g.moveTo(-20, sy - 1.3); g.quadraticCurveTo(-21 - len * 0.6, sy - 2.5, -21 - len, sy); g.quadraticCurveTo(-21 - len * 0.6, sy + 2.5, -20, sy + 1.3); g.closePath(); g.fill();
+    }
+  }
+  g.drawImage(carSprite(color, num), -26, -18, 56, 36);
   g.restore();
-  if (mine) { g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 26, 0, 7); g.stroke(); }
+  // marca del tuyo: flecha que late
+  if (mine) {
+    const p = 1 + 0.12 * Math.sin(t / 160);
+    g.save(); g.translate(x, y - 34); g.scale(p, p);
+    g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-7, -6); g.lineTo(7, -6); g.lineTo(0, 4); g.closePath(); g.stroke(); g.fill();
+    g.restore();
+  }
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function shadeHex(hex, k) {
