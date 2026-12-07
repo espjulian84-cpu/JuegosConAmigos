@@ -31,6 +31,8 @@ export const KINDS = {
     escape: () => '',
     second: { verb: 'matan', icon: '💀', note: 'aparece sin vida', label: (w) => `Cuerpo de ${w.name}`, title: (w) => `Segunda víctima: ${w.name}`, text: (w) => `${w.name} sabía algo… y le han hecho callar.`, banner: (w, p) => `💀 ¡Un grito en ${p}! Han matado a ${w.name}`, dead: true },
     diff3: 'el asesino vuelve a matar',
+    victimEnd: { icon: '⚰️', title: 'La siguiente víctima eras tú', text: (K, V) => `Seguiste tu instinto hasta un rincón oscuro. No oíste los pasos detrás de ti. A la mañana siguiente, el periódico titulaba: «Muere el detective que investigaba el caso ${V.name}». ${K.name} nunca fue detenido.` },
+    threat: 'el siguiente',
     fix: (x) => x,
   },
   robo: {
@@ -52,6 +54,8 @@ export const KINDS = {
     escape: (v) => ` Con ${v.name} bien guardado en la maleta.`,
     second: { verb: 'dejan inconsciente a', icon: '🤕', note: 'aparece inconsciente', label: (w) => `${w.name}, inconsciente`, title: (w) => `Atacado: ${w.name}`, text: (w) => `Alguien ha dejado sin sentido a ${w.name} para que no hable.`, banner: (w, p) => `🤕 ¡Un golpe en ${p}! ${w.name} está inconsciente`, dead: false },
     diff3: 'el ladrón ataca a quien sabe demasiado',
+    victimEnd: { icon: '🎒', title: 'Te lo han robado todo', text: (K, V) => `Un golpe seco y caes al suelo. Al despertar, tu mochila y tu libreta han desaparecido: todas las pruebas, robadas. Sin ellas no hay caso, y ${K.name} se marcha tan tranquilo con ${V.name}.` },
+    threat: 'el próximo en perderlo todo',
     fix: fixer([
       [/en la ropa de la víctima/g, 'enganchado en la vitrina'], [/bajo las uñas de la víctima/g, 'en el borde del cristal roto'],
       [/Gotas de sangre que no son de la víctima/g, 'Gotas de sangre en el cristal'], [/el asesino se hirió/g, 'el ladrón se cortó'],
@@ -79,6 +83,8 @@ export const KINDS = {
     escape: (v) => ` Y de ${v.name}, ni rastro.`,
     second: { verb: 'se llevan a', icon: '❓', note: 'ha desaparecido', label: (w) => `Rastro de ${w.name}`, title: (w) => `También desaparece ${w.name}`, text: (w) => `${w.name} sabía algo… y ahora ha desaparecido.`, banner: (w, p) => `❓ ¡${w.name} ha desaparecido en ${p}!`, dead: true, e: '🧣', lying: false },
     diff3: 'el secuestrador vuelve a actuar',
+    victimEnd: { icon: '🪢', title: 'Ahora el desaparecido eres tú', text: (K, V) => `Una mano con un pañuelo te tapa la boca y todo da vueltas. Despiertas atado en un sótano húmedo, junto a ${V.name}. Os encuentran días después, con vida… pero ${K.name} hace tiempo que huyó.` },
+    threat: 'el próximo en desaparecer',
     fix: fixer([
       [/en la ropa de la víctima/g, 'en el lugar de la desaparición'], [/bajo las uñas de la víctima/g, 'en la manga rota que quedó en el suelo'],
       [/Gotas de sangre que no son de la víctima/g, 'Gotas de sangre en el suelo'], [/el asesino se hirió/g, 'el secuestrador se hirió en el forcejeo'],

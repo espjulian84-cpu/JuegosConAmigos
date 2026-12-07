@@ -139,11 +139,25 @@ export function generateCase(seed, diff = 2, themeId = null, cfg = {}) {
   objClue[`${crime}:body`] = 'body'; clues.body.place = crime;
   const freeObj = (pid) => { const l = placeObjs[pid].filter((o) => !objClue[o]); return l.length ? R.pick(l) : null; };
   const putClue = (pid, c) => { const o = freeObj(pid) || freeObj(R.pick(places.map((p) => p.id))); if (o) { objClue[o] = c.id; c.place = o.split(':')[0]; } clues[c.id] = c; };
-  // rastros del asesino: el primero en la escena, los demás en la escena o en lugares cercanos
+  // rastros del asesino: el primero en la escena, los demás en la escena o en lugares cercanos.
+  // Los que se ven en el suelo (ceniza, huellas, pelos, gotas) quedan escondidos: solo se ven con la lupa.
+  const LENS = ['tabaco', 'calzado', 'pelo', 'marca'];
+  let mk = 0;
+  const putMark = (pid, c, kind, nothing) => {
+    const pl = places.find((p) => p.id === pid);
+    const id = `${pid}:m${mk++}`;
+    pl.objs.push({ id, e: '🔍', label: c ? TRAITS[kind].name : 'Una mancha en el suelo', x: 8 + R.int(84), y: 3 + R.int(20), hid: true, mk: kind, ...(nothing ? { nothing } : {}) });
+    if (c) { objClue[id] = c.id; c.place = pid; clues[c.id] = c; }
+  };
   traceAttrs.forEach((k, j) => {
     const val = traits[killer][k];
-    putClue(j === 0 ? crime : R() < 0.5 ? crime : R.pick(others), { id: `tr${j}`, icon: TRAITS[k].icon, kind: 'rastro', title: TRAITS[k].name, text: TRAITS[k].trace[val], trait: k, val });
+    const pid = j === 0 ? crime : R() < 0.5 ? crime : R.pick(others);
+    const c = { id: `tr${j}`, icon: TRAITS[k].icon, kind: 'rastro', title: TRAITS[k].name, text: TRAITS[k].trace[val], trait: k, val };
+    if (LENS.includes(k)) putMark(pid, c, k); else putClue(pid, c);
   });
+  // manchas sin importancia, para que la lupa no sea un regalo
+  const DECOY = [['vino', 'Una mancha de vino. Alguien brindó por aquí… nada más.'], ['gato', 'Huellas de gato. El animal de la casa pasea por todas partes.'], ['cera', 'Gotas de cera de una vela. Normal en una noche así.']];
+  places.forEach((p) => { if (R() < 0.75) { const [k, txt] = R.pick(DECOY); putMark(p.id, null, k, txt); } });
   // el arma de verdad, escondida en otro lugar, y armas limpias que descartan
   putClue(R.pick(others), { id: 'arma', icon: KD.toolIcon, kind: 'arma', title: KD.toolTitle, text: KD.toolFound(weapon), weapon });
   R.shuffle(weapons.slice(1)).slice(0, diff === 1 ? 3 : 2).forEach((w, j) => {
@@ -152,7 +166,17 @@ export function generateCase(seed, diff = 2, themeId = null, cfg = {}) {
   // documento del móvil de verdad
   const docPlace = (places.find((p) => ['study', 'bedroom', 'compartment', 'dressing', 'box'].includes(p.k)) || R.pick(places)).id;
   const mv = MOTIVES.find((m) => m.id === motive);
-  putClue(docPlace, { id: 'movil', icon: mv.icon, kind: 'documento', title: `Documento: ${mv.name}`, text: mv.doc.replace('{X}', people[killer].name), motive, who: killer });
+  // el documento del móvil está bajo llave; la llave, escondida en otro sitio
+  const movilC = { id: 'movil', icon: mv.icon, kind: 'documento', title: `Documento: ${mv.name}`, text: mv.doc.replace('{X}', people[killer].name), motive, who: killer };
+  const lockable = /caja fuerte|cofre|baúl|escritorio|cajón|cajones|archivador|armario|caja|tocador|maleta|maletero|ficheros|cerradura|aparador/i;
+  const dp = places.find((p) => p.id === docPlace);
+  const freeHere = dp.objs.filter((o) => !objClue[o.id] && !o.hid && !o.body);
+  const lockO = freeHere.find((o) => lockable.test(o.label)) || freeHere[0];
+  if (lockO) {
+    lockO.lock = true; objClue[lockO.id] = 'movil'; movilC.place = docPlace; clues.movil = movilC;
+    const keyPlaces = places.map((p) => p.id).filter((id) => id !== docPlace);
+    putClue(R.pick(keyPlaces), { id: 'llave', icon: '🗝️', kind: 'llave', title: 'Una llave pequeña', text: `Una llavecita de latón escondida. Lleva una etiqueta: «${lockO.label} · ${dp.name}».`, opens: lockO.id });
+  } else putClue(docPlace, movilC);
   // documento falso: el móvil aparente de un inocente
   const decoy = R.pick(innocents);
   const dm = MOTIVES.find((m) => m.id === motiveOf[decoy]);
