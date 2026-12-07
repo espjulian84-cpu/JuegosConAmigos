@@ -29,14 +29,35 @@ function teamStars(s, seat) {
   s.stars.forEach((st, k) => { if (sameTeam(s, k, seat)) st.forEach((c) => set.add(c)); });
   return [...set];
 }
+// preguntas ya vistas (se guardan en el móvil que lleva la partida)
+const SEEN_KEY = 'jca_sabe_vistas';
+let SEEN = null;
+const qid = (text) => { let h = 5381; for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0; return h.toString(36); };
+function seenList() {
+  if (SEEN) return SEEN;
+  try { SEEN = JSON.parse(globalThis.localStorage?.getItem(SEEN_KEY) || '[]'); if (!Array.isArray(SEEN)) SEEN = []; } catch { SEEN = []; }
+  return SEEN;
+}
+function markSeen(id) {
+  const H = seenList();
+  const p = H.indexOf(id); if (p >= 0) H.splice(p, 1);
+  H.push(id); if (H.length > 2000) H.splice(0, H.length - 2000);
+  try { globalThis.localStorage?.setItem(SEEN_KEY, JSON.stringify(H)); } catch { /* sin almacenamiento */ }
+}
 function ask(s, cat) {
   const bank = QUESTIONS[QCATS[cat].id];
   const levels = s.level ? [s.level] : [1, 2, 3];
   const all = levels.flatMap((l) => bank[l].map((_, i) => `${l}:${i}`));
   let free = all.filter((k) => !s.used[cat].includes(k));
   if (!free.length) { s.used[cat] = []; free = all; }
-  const key = free[(Math.random() * free.length) | 0];
+  // memoria entre partidas: primero las que nunca han salido en este móvil, luego las más antiguas
+  const H = seenList(), idOf = (k) => { const [l, i] = k.split(':'); return qid(bank[l][i][0]); };
+  const age = (k) => { const p = H.lastIndexOf(idOf(k)); return p < 0 ? -1 : p; };
+  const best = Math.min(...free.map(age));
+  const pool = free.filter((k) => age(k) === best || (best >= 0 && age(k) < best + 40));
+  const key = pool[(Math.random() * pool.length) | 0];
   s.used[cat].push(key);
+  markSeen(idOf(key));
   const [lv, qi] = key.split(':').map(Number);
   const [text, ok, ...bad] = bank[lv][qi];
   const opts = shuffle([ok, ...bad]);

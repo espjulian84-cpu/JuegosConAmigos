@@ -1,5 +1,6 @@
 // Banco de preguntas de Sabelotodo, por categoría y nivel (1 fácil, 2 normal, 3 difícil).
 // Cada pregunta: [pregunta, respuesta correcta, incorrecta, incorrecta, incorrecta]
+import { MAS2 } from './preguntas2.js';
 export const QCATS = [
   { id: 'geo', name: 'Geografía', emoji: '🌍', color: '#1c7ed6' },
   { id: 'ocio', name: 'Cine, tele y música', emoji: '🎬', color: '#e64980' },
@@ -838,3 +839,4 @@ const MAS = {
   },
 };
 for (const [cat, lv] of Object.entries(MAS)) for (const [l, list] of Object.entries(lv)) QUESTIONS[cat][l].push(...list);
+for (const [cat, lv] of Object.entries(MAS2)) for (const [l, list] of Object.entries(lv)) QUESTIONS[cat][l].push(...list);
