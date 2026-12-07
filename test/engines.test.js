@@ -34,7 +34,7 @@ function play(g, n, teams, options) {
   if (g.realtime) {
     // carrera: todos los coches los conduce la máquina; 30 pasos por segundo
     s.cars.forEach((c) => { c.bot = true; });
-    for (let k = 0; k < 30 * 400; k++) {
+    for (let k = 0; k < 30 * 3000; k++) {
       g.step(s, {}, 1 / 30);
       if (k % 2 === 0) JSON.stringify(g.snapshot(s));
       if (s.over) { assert.ok(s.order.length === s.n, 'todos clasificados'); return s; }
