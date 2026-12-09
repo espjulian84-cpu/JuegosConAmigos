@@ -16,23 +16,36 @@ function cellXY(n) { // en %, centro de la casilla
 }
 
 const CLASSIC = {
-  up: { 3: 22, 8: 30, 20: 41, 28: 55, 36: 57, 51: 72, 63: 84, 71: 92 },
-  down: { 17: 6, 33: 12, 47: 26, 62: 39, 66: 45, 87: 54, 95: 73, 98: 79 },
+  up: { 2: 18, 35: 53, 45: 62, 51: 70, 74: 92, 76: 86 },
+  down: { 23: 11, 49: 31, 60: 43, 69: 52, 81: 61, 97: 77 },
 };
+// ¿choca un tramo nuevo con los que ya hay? (en casillas: columna, fila)
+const cc = (n) => { const [r, c] = cellRC(n); return [c, r]; };
+function segDist(p1, p2, q1, q2) {
+  const d = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1; let u = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L; u = Math.max(0, Math.min(1, u)); return Math.hypot(p[0] - a[0] - u * dx, p[1] - a[1] - u * dy); };
+  const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  if (cr(p1, p2, q1) * cr(p1, p2, q2) < 0 && cr(q1, q2, p1) * cr(q1, q2, p2) < 0) return 0;
+  return Math.min(d(p1, q1, q2), d(p2, q1, q2), d(q1, p1, p2), d(q2, p1, p2));
+}
+export function clearOf(segs, lo, hi) {
+  const a = cc(lo), b = cc(hi);
+  return segs.every(([x, y]) => segDist(a, b, cc(x), cc(y)) >= 0.9);
+}
 function randomBoard() {
-  for (let tries = 0; tries < 500; tries++) {
-    const used = new Set([1, N]), up = {}, down = {};
+  for (let tries = 0; tries < 2000; tries++) {
+    const used = new Set([1, N]), up = {}, down = {}, segs = [];
     const free = (x) => x > 1 && x < N && !used.has(x);
     let ok = true;
-    for (let i = 0; i < 16 && ok; i++) {
+    for (let i = 0; i < 12 && ok; i++) {
       const isUp = i % 2 === 0;
       let placed = false;
-      for (let t = 0; t < 200 && !placed; t++) {
-        const a = 2 + rnd(N - 3), len = 11 + rnd(30);
+      for (let t = 0; t < 300 && !placed; t++) {
+        const a = 2 + rnd(N - 3), len = 10 + rnd(24);
         const lo = isUp ? a : a - len, hi = isUp ? a + len : a;
         if (lo < 2 || hi > 99 || !free(lo) || !free(hi)) continue;
         if (Math.floor((lo - 1) / 10) === Math.floor((hi - 1) / 10)) continue;
-        used.add(lo); used.add(hi);
+        if (!clearOf(segs, lo, hi)) continue;
+        used.add(lo); used.add(hi); segs.push([lo, hi]);
         if (isUp) up[lo] = hi; else down[hi] = lo;
         placed = true;
       }
@@ -64,7 +77,7 @@ function cellPic(n) {
 }
 const SCENE_CACHE = {};
 function sceneSVG(b) {
-  const key = JSON.stringify(b);
+  const key = 'scene';
   if (SCENE_CACHE[key]) return SCENE_CACHE[key];
   const S = 100, I = 4, out = [];
   out.push(`<svg class="escene" viewBox="0 0 1000 1090" preserveAspectRatio="none"><defs>${SKY_DEFS}</defs><rect width="1000" height="1090" fill="#8d5524"/>`);
@@ -74,8 +87,6 @@ function sceneSVG(b) {
     out.push(`<clipPath id="ec${n}"><rect x="${x}" y="${y}" width="${w}" height="${w}" rx="10"/></clipPath>`);
     out.push(`<g clip-path="url(#ec${n})"><svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 100 100">${cellPic(n)}</svg></g>`);
     out.push(`<rect x="${x}" y="${y}" width="${w}" height="${w}" rx="10" fill="none" stroke="#6f4518" stroke-width="2.5"/>`);
-    const col = b.up[n] ? '#2f9e44' : b.down[n] ? '#e03131' : n === N ? '#f59f00' : '#fff';
-    out.push(`<circle cx="${x + 15}" cy="${y + 15}" r="14" fill="${col}" stroke="#6f4518" stroke-width="2"/><text x="${x + 15}" y="${y + 20.5}" text-anchor="middle" font-size="${n === N ? 12 : 15}" font-weight="800" fill="${col === '#fff' ? '#5c3d2e' : '#fff'}">${n}</text>`);
   }
   out.push(`<rect x="${I}" y="${1000 + I}" width="${1000 - 2 * I}" height="${90 - 2 * I}" rx="10" fill="url(#echeck)"/><rect x="${1000 - 200}" y="1027" width="180" height="36" rx="12" fill="#fff"/><text x="${1000 - 110}" y="1052" text-anchor="middle" font-size="22" font-weight="800" fill="#222">🏁 SALIDA</text></svg>`);
   return (SCENE_CACHE[key] = out.join(''));
@@ -90,29 +101,41 @@ function boardSVG(b) {
   Object.entries(b.down).forEach(([from, to], i) => {
     const [x1, y1] = P(+from), [x2, y2] = P(to);
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
-    const bend = (i % 2 ? 1 : -1) * Math.min(140, L * 0.35);
+    const bend = (i % 2 ? 1 : -1) * Math.min(70, L * 0.18);
     const cx = (x1 + x2) / 2 - (dy / L) * bend, cy = (y1 + y2) / 2 + (dx / L) * bend;
     const col = SLIDE_COLORS[i % SLIDE_COLORS.length];
     const d = `M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}`;
-    out += `<g class="eslide"><path d="${d}" stroke="rgba(0,0,0,.25)" stroke-width="46" fill="none" stroke-linecap="round" transform="translate(4 7)"/>
-      <path d="${d}" stroke="${col}" stroke-width="44" fill="none" stroke-linecap="round"/>
-      <path d="${d}" stroke="rgba(255,255,255,.55)" stroke-width="22" fill="none" stroke-linecap="round"/>
-      <path d="${d}" stroke="${col}" stroke-width="6" fill="none" stroke-dasharray="2 26" stroke-linecap="round" opacity=".8"/>
-      <circle cx="${x1}" cy="${y1}" r="26" fill="${col}" stroke="#fff" stroke-width="5"/><text x="${x1}" y="${y1 + 10}" font-size="30" text-anchor="middle">🛝</text></g>`;
+    out += `<g class="eslide"><path d="${d}" stroke="rgba(0,0,0,.22)" stroke-width="28" fill="none" stroke-linecap="round" transform="translate(3 5)"/>
+      <path d="${d}" stroke="${col}" stroke-width="26" fill="none" stroke-linecap="round"/>
+      <path d="${d}" stroke="rgba(255,255,255,.5)" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <circle cx="${x2}" cy="${y2}" r="12" fill="${col}" stroke="#fff" stroke-width="3"/>
+      <circle cx="${x1}" cy="${y1}" r="20" fill="${col}" stroke="#fff" stroke-width="4"/><text x="${x1}" y="${y1 + 8}" font-size="22" text-anchor="middle">🛝</text></g>`;
   });
   // escaleras: dos largueros y peldaños
   Object.entries(b.up).forEach(([from, to]) => {
     const [x1, y1] = P(+from), [x2, y2] = P(to);
     const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
-    const ox = (-dy / L) * 20, oy = (dx / L) * 20;
+    const ox = (-dy / L) * 14, oy = (dx / L) * 14;
     let rungs = '';
-    const k = Math.max(2, Math.round(L / 42));
+    const k = Math.max(2, Math.round(L / 36));
     for (let j = 1; j < k; j++) { const t = j / k; const x = x1 + dx * t, y = y1 + dy * t; rungs += `<line x1="${x - ox}" y1="${y - oy}" x2="${x + ox}" y2="${y + oy}"/>`; }
-    out += `<g class="eladder"><g stroke="rgba(0,0,0,.3)" stroke-width="10" transform="translate(4 6)"><line x1="${x1 - ox}" y1="${y1 - oy}" x2="${x2 - ox}" y2="${y2 - oy}"/><line x1="${x1 + ox}" y1="${y1 + oy}" x2="${x2 + ox}" y2="${y2 + oy}"/></g>
-      <g stroke="#8d5a2b" stroke-width="7" stroke-linecap="round">${rungs}</g>
-      <g stroke="#b7793e" stroke-width="10" stroke-linecap="round"><line x1="${x1 - ox}" y1="${y1 - oy}" x2="${x2 - ox}" y2="${y2 - oy}"/><line x1="${x1 + ox}" y1="${y1 + oy}" x2="${x2 + ox}" y2="${y2 + oy}"/></g></g>`;
+    out += `<g class="eladder"><g stroke="rgba(0,0,0,.25)" stroke-width="7" transform="translate(3 5)"><line x1="${x1 - ox}" y1="${y1 - oy}" x2="${x2 - ox}" y2="${y2 - oy}"/><line x1="${x1 + ox}" y1="${y1 + oy}" x2="${x2 + ox}" y2="${y2 + oy}"/></g>
+      <g stroke="#8d5a2b" stroke-width="5" stroke-linecap="round">${rungs}</g>
+      <g stroke="#c98a4b" stroke-width="7" stroke-linecap="round"><line x1="${x1 - ox}" y1="${y1 - oy}" x2="${x2 - ox}" y2="${y2 - oy}"/><line x1="${x1 + ox}" y1="${y1 + oy}" x2="${x2 + ox}" y2="${y2 + oy}"/></g></g>`;
   });
   return `<svg class="esvg" viewBox="0 0 1000 1090" preserveAspectRatio="none">${out}</svg>`;
+}
+// números de las casillas, siempre por encima de escaleras y toboganes
+function numsSVG(b) {
+  let out = '';
+  for (let n = 1; n <= N; n++) {
+    const [r, c] = cellRC(n), x = c * 100 + 4, y = r * 100 + 4;
+    const col = b.up[n] ? '#2f9e44' : b.down[n] ? '#e03131' : n === N ? '#f59f00' : '#fff';
+    out += `<circle cx="${x + 15}" cy="${y + 15}" r="14" fill="${col}" stroke="#6f4518" stroke-width="2"/><text x="${x + 15}" y="${y + 20.5}" text-anchor="middle" font-size="${n === N ? 12 : 15}" font-weight="800" fill="${col === '#fff' ? '#5c3d2e' : '#fff'}">${n}</text>`;
+    const dest = b.up[n] || b.down[n];
+    if (dest) out += `<text x="${x + 86}" y="${y + 90}" text-anchor="end" font-size="17" font-weight="800" fill="#fff" stroke="${col}" stroke-width="5" paint-order="stroke">${b.up[n] ? '⬆' : '⬇'}${dest}</text>`;
+  }
+  return `<svg class="esvg enums" viewBox="0 0 1000 1090" preserveAspectRatio="none">${out}</svg>`;
 }
 
 // punto del tobogán (misma curva que el dibujo) para la animación
@@ -205,10 +228,10 @@ export default {
     const s = this.setup(2);
     return { state: s, steps: [
       { say: 'Por turnos, tira el dado y avanza por el camino en zigzag: de izquierda a derecha y luego al revés.', seat: 0, a: { type: 'roll', die: 5 }, wait: 2600 },
-      { say: 'Leo saca un 3… ¡cae al pie de una escalera 🪜 y sube hasta la 22!', seat: 1, a: { type: 'roll', die: 3 }, wait: 3600 },
+      { say: 'Leo saca un 2… ¡cae al pie de una escalera 🪜 y sube hasta la 18!', seat: 1, a: { type: 'roll', die: 2 }, wait: 3600 },
       { say: 'Ana saca un 2: casilla 7.', seat: 0, a: { type: 'roll', die: 2 }, wait: 2400 },
-      { say: 'Ojo con lo alto de los toboganes 🛝: si caes ahí, bajas.', patch: (st) => { st.pos[1] = 31; }, wait: 1200 },
-      { say: 'Leo saca un 2… ¡a la 33 y tobogán abajo hasta la 12!', seat: 1, a: { type: 'roll', die: 2 }, wait: 3800 },
+      { say: 'Ojo con lo alto de los toboganes 🛝: si caes ahí, bajas.', patch: (st) => { st.pos[1] = 21; }, wait: 1200 },
+      { say: 'Leo saca un 2… ¡a la 23 y tobogán abajo hasta la 11!', seat: 1, a: { type: 'roll', die: 2 }, wait: 3800 },
       { say: 'Para ganar hay que llegar justo a la 100.', patch: (st) => { st.pos[0] = 96; st.turn = 0; }, wait: 1200 },
       { say: 'Ana saca un 4… ¡y gana!', seat: 0, a: { type: 'roll', die: 4 }, wait: 4000 },
     ] };
@@ -235,12 +258,13 @@ export default {
     el.innerHTML = `
       <div class="players">${chipsHTML(s, ctx, (i) => `📍${s.pos[i]}`)}</div>
       <div class="status">${status}</div>
-      <div class="ewrap"><div class="eboard">${cells}${boardSVG(b)}${toks}</div></div>
+      <div class="ewrap"><div class="eboard ${ctx.ui.epeek ? 'peek' : ''}">${cells}${boardSVG(b)}${numsSVG(b)}${toks}</div><button class="epeekbtn" data-epeek>${ctx.ui.epeek ? '🪜 Ver escaleras' : '👁️ Ver casillas'}</button></div>
       <div class="dicebar">
         <button class="die3d" data-roll ${myTurn ? '' : 'disabled'} style="--c:${PLAYER_COLORS[s.turn]}">${diceCubeHTML(s.dieVal || 5)}</button>
         ${logHTML(s, ctx, 3)}
       </div>`;
     el.querySelector('[data-roll]').onclick = () => ctx.send({ type: 'roll' });
+    el.querySelector('[data-epeek]').onclick = () => { ctx.ui.epeek = !ctx.ui.epeek; ctx.rerender(); };
   },
 
   async animate(f, el, ctx) {

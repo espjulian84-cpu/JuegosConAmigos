@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juegos con Amigos</title>
+<meta property="og:title" content="🎲 ¡Te invitan a jugar a Juegos con Amigos!">
+<meta property="og:description" content="Toca para entrar directo en la sala.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
+    background:linear-gradient(160deg,#6d28d9,#c026d3 60%,#ec4899);display:flex;align-items:center;justify-content:center;padding:16px}
+  .card{width:100%;max-width:420px;background:rgba(255,255,255,.12);border-radius:24px;padding:26px 20px;text-align:center;
+    box-shadow:0 12px 40px rgba(0,0,0,.25);backdrop-filter:blur(6px)}
+  img{width:84px;height:84px}
+  h1{font-size:24px;margin:10px 0 4px}
+  p{margin:6px 0;opacity:.92;line-height:1.4}
+  .code{display:inline-block;font-size:40px;font-weight:900;letter-spacing:8px;background:#fff;color:#7c3aed;border-radius:16px;padding:8px 18px;margin:12px 0}
+  .btn{display:block;text-decoration:none;font-weight:800;font-size:19px;border-radius:16px;padding:16px;margin:12px 0;color:#fff;background:#22c55e;box-shadow:0 5px 0 #15803d}
+  .btn.dl{background:#3b82f6;box-shadow:0 5px 0 #1d4ed8}
+  .hint{font-size:14px;opacity:.85}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="card">
+  <img src="icon.svg" alt="">
+  <h1 id="title">Juegos con Amigos</h1>
+  <p id="sub">Juegos de mesa para jugar con amigos, cada uno en su móvil.</p>
+  <div id="codebox" class="hide"><div class="code" id="code"></div></div>
+  <a id="open" class="btn hide" href="#">🎮 Entrar en la sala</a>
+  <p id="noapp" class="hint hide">¿No se abre? Es que aún no tienes la app: descárgala, instálala y vuelve a tocar el enlace de la invitación.</p>
+  <a id="dl" class="btn dl" href="https://github.com/espjulian84-cpu/JuegosConAmigos/releases/latest/download/JuegosConAmigos.apk">⬇️ Descargar la app (Android)</a>
+  <p class="hint" id="howto">Al abrir el archivo, Android puede pedirte permiso para instalar apps de esta fuente: acéptalo.</p>
+</div>
+<script>
+  var q = new URLSearchParams(location.search);
+  var code = String(q.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var android = /android/i.test(navigator.userAgent);
+  if (code.length === 4) {
+    document.getElementById('title').textContent = '¡Te invitan a jugar!';
+    document.getElementById('sub').textContent = 'Código de la sala:';
+    document.getElementById('code').textContent = code;
+    document.getElementById('codebox').className = '';
+    var here = location.origin + location.pathname + '?sala=' + code + '&sinapp=1';
+    var intent = 'intent://sala/' + code + '#Intent;scheme=juegosconamigos;package=com.juegosconamigos.app;S.browser_fallback_url=' + encodeURIComponent(here) + ';end';
+    var open = document.getElementById('open');
+    open.href = android ? intent : 'juegosconamigos://sala/' + code;
+    open.className = 'btn';
+    if (q.get('sinapp')) {
+      document.getElementById('noapp').className = 'hint';
+      document.getElementById('noapp').textContent = 'Parece que aún no tienes la app. Descárgala e instálala, y después vuelve a tocar el enlace de la invitación (o escribe el código en "Unirme").';
+    } else {
+      document.getElementById('noapp').className = 'hint';
+      if (android) setTimeout(function () { location.href = intent; }, 250);
+    }
+  }
+</script>
+</body>
+</html>

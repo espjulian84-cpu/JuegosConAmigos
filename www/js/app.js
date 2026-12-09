@@ -63,10 +63,42 @@ async function copy(text) {
     let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok;
   }
 }
+// Enlace de invitación: una página web que abre la app directamente en la sala
+// (o lleva a descargarla si aún no la tienen). Solo se usa si la página está publicada.
+const INVITE_PAGE = 'https://espjulian84-cpu.github.io/JuegosConAmigos/';
+const inviteLink = (code) => `${INVITE_PAGE}?sala=${code}`;
+let inviteOk = false;
 function inviteText(code) {
   const g = S.room && getGame(S.room.sel);
-  return `🎲 ¡${me.name} te invita a jugar${g ? ' al ' + g.name : ''}! Abre Juegos con Amigos, pulsa "Unirme" y escribe el código ${code}. ¿No tienes la app? Descárgala aquí: ${DOWNLOAD_URL}`;
+  const head = `🎲 ¡${me.name} te invita a jugar${g ? ' al ' + g.name : ''}!`;
+  if (inviteOk) return `${head} Toca aquí para entrar directo a mi sala: ${inviteLink(code)} (código ${code})`;
+  return `${head} Abre Juegos con Amigos, pulsa "Unirme" y escribe el código ${code}. ¿No tienes la app? Descárgala aquí: ${DOWNLOAD_URL}`;
 }
+async function checkInvitePage() {
+  if (TEST) return;
+  try { const r = await fetch(INVITE_PAGE + 'ok.txt', { cache: 'no-store' }); inviteOk = r.ok && (await r.text()).trim() === 'ok'; } catch {}
+  if (inviteOk && S.screen === 'lobby') render();
+}
+setTimeout(checkInvitePage, 800);
+// Al abrir un enlace de invitación (juegosconamigos://sala/CODE o ...?sala=CODE)
+S.pendingSala = params.get('sala') || '';
+function openInvite(url) {
+  const m = String(url || '').match(/(?:sala[/=])([A-Za-z0-9]{4})/);
+  if (!m) return;
+  const code = m[1].toUpperCase();
+  if (S.mode) { if (S.code !== code) toast(`Sal de esta partida para entrar en la sala ${code}`); return; }
+  S.pendingSala = code;
+  if (me.name.trim()) { S.pendingSala = ''; joinRoom(code); }
+  else { S.screen = 'home'; S.tab = 'play'; render(); toast(`Escribe tu nombre y pulsa Unirme para entrar en ${code} 😊`); }
+}
+(function listenLinks() {
+  const C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+  const A = (C.Plugins && C.Plugins.App) || (C.registerPlugin && C.registerPlugin('App'));
+  if (!A) return;
+  try { A.addListener('appUrlOpen', (e) => openInvite(e && e.url)); } catch {}
+  try { A.getLaunchUrl().then((r) => { if (r && r.url) setTimeout(() => openInvite(r.url), 300); }).catch(() => {}); } catch {}
+})();
 let wakeLock = null;
 async function keepAwake(on) {
   try {
@@ -768,7 +800,7 @@ function homeHTML() {
   </nav>`;
   let body = '';
   if (S.tab === 'play') {
-    const pending = params.get('sala');
+    const pending = S.pendingSala;
     body = `
       <div class="hero">
         <div class="logo"><span>🎲</span><span>${getGame('oca').icon}</span><span>${getGame('domino').icon}</span><span>🧱</span></div>
@@ -868,7 +900,8 @@ function lobbyHTML() {
           <button class="btn c3" data-a="invitefriends">👥 Invitar amigos</button>
         </div>
       </div>
-      <div class="qr" title="Escanea para descargar la app">${qrSVG(DOWNLOAD_URL)}<small>Descargar app</small></div>
+      ${inviteOk ? `<div class="qr" title="Escanea para entrar en la sala">${qrSVG(inviteLink(r.code))}<small>Escanea y entra</small></div>`
+        : `<div class="qr" title="Escanea para descargar la app">${qrSVG(DOWNLOAD_URL)}<small>Descargar app</small></div>`}
     </div>`;
 
   const startBar = isHost ? `<div class="startbar"><button class="btn big startbtn ${err ? 'disabled' : 'pulse'}" data-a="start">${err ? '⏳ ' + esc(err) : `▶ ¡Empezar ${g.name}!`}</button></div>` : '';

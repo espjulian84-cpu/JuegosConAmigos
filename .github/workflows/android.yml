@@ -43,6 +43,22 @@ jobs:
           npx --yes @capacitor/assets@3.0.5 generate --android --assetPath assets
           # permiso de vibración (avisos de turno)
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />#' android/app/src/main/AndroidManifest.xml
+          # enlaces de invitación (juegosconamigos://sala/CODE) abren la app directamente en la sala
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          f = '''</intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="juegosconamigos" android:host="sala" />
+                      </intent-filter>'''
+          assert '</intent-filter>' in s
+          s = s.replace('</intent-filter>', f, 1)
+          open(p, 'w').write(s)
+          PY
+          grep -q 'android:scheme="juegosconamigos"' android/app/src/main/AndroidManifest.xml
           # versión = número de compilación (permite actualizar la app instalada)
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
           npx cap sync android

@@ -273,6 +273,7 @@ export default {
         <div class="race-hud"><span class="hud-pos">-</span><span class="hud-lap">Vuelta 1/${s.laps}</span><span class="hud-cup"></span></div>
         <div class="race-msg"></div>
         <div class="race-cup" hidden></div>
+        <div class="race-rotate"><div class="rotphone">📱</div><b>Gira el móvil</b><p>En horizontal los mandos quedan a los lados y se conduce mucho mejor.</p><button class="btn" data-rotok>Seguir en vertical</button></div>
       </div>
       <div class="pad">
         <div class="padl"><button data-k="left">◀</button><button data-k="right">▶</button></div>
@@ -349,7 +350,7 @@ const RT = {
     if (this.buf.length > 6) this.buf.shift();
     if (snap.ev) snap.ev.forEach((e) => this.event(e));
   },
-  stop() { cancelAnimationFrame(this.loop); this.loop = null; if (this.ctx) this.ctx.sound('stopEngine'); },
+  stop() { cancelAnimationFrame(this.loop); this.loop = null; if (this.ctx) this.ctx.sound('stopEngine'); orient(false); },
   event(e) {
     if (!this.ctx) return;
     const { sound } = this.ctx, me = this.me;
@@ -381,6 +382,12 @@ const RT = {
     this.n = s.n; this.curTrack = null;
     const cv = el.querySelector('canvas.race');
     const g = cv.getContext('2d');
+    // en horizontal se conduce mejor: se gira la pantalla (o se pide girar el móvil)
+    orient(true);
+    const wrap = el.querySelector('.race-wrap');
+    if (S_ROT.ok) wrap.classList.add('rot-ok');
+    const rb = el.querySelector('[data-rotok]');
+    if (rb) rb.onclick = () => { S_ROT.ok = true; wrap.classList.add('rot-ok'); orient(false); };
     // mandos táctiles y teclado
     const input = { steer: 0, gas: 0, brake: 0, fire: 0 };
     const keys = { left: 0, right: 0, gas: 0, brake: 0 };
@@ -407,10 +414,10 @@ const RT = {
     const hp = el.querySelector('.hud-pos'), hl = el.querySelector('.hud-lap'), hc = el.querySelector('.hud-cup');
     let cam = null, lastItem = -1, lastInter = null;
     const frame = () => {
-      if (!cv.isConnected) { removeEventListener('keydown', kd); removeEventListener('keyup', ku); clearInterval(resend); ctx.sound('stopEngine'); return; }
+      if (!cv.isConnected) { removeEventListener('keydown', kd); removeEventListener('keyup', ku); clearInterval(resend); ctx.sound('stopEngine'); orient(false); return; }
       this.loop = requestAnimationFrame(frame);
       const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-      if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
       const snap = this.interp();
       if (!snap) return;
       const now = performance.now();
@@ -518,6 +525,22 @@ const RT = {
     return { ...B.s, c: B.s.c.map((c, k) => { const o = A.s.c[k] || c; if (Math.hypot(c[0] - o[0], c[1] - o[1]) > 200) return c; const r = c.slice(); r[0] = o[0] + (c[0] - o[0]) * u; r[1] = o[1] + (c[1] - o[1]) * u; r[2] = o[2] + angDiff(o[2], c[2]) * u; r[8] = o[8] + (c[8] - o[8]) * u; r[9] = o[9] + (c[9] - o[9]) * u; return r; }) };
   },
 };
+
+// ---------- pantalla en horizontal durante la carrera ----------
+const S_ROT = { ok: false, on: false };
+function orient(on) {
+  if (S_ROT.on === on) return;
+  S_ROT.on = on;
+  document.body.classList.toggle('in-race', on);
+  if (on && S_ROT.ok) return; // eligió jugar en vertical
+  try {
+    const C = globalThis.Capacitor;
+    const P = C && C.isNativePlatform && C.isNativePlatform() && ((C.Plugins && C.Plugins.ScreenOrientation) || (C.registerPlugin && C.registerPlugin('ScreenOrientation')));
+    if (P) { (on ? P.lock({ orientation: 'landscape' }) : P.unlock()).catch(() => {}); return; }
+    const so = globalThis.screen && screen.orientation;
+    if (so) { if (on) so.lock && so.lock('landscape').catch(() => {}); else so.unlock && so.unlock(); }
+  } catch { /* sin giro automático: se muestra el aviso */ }
+}
 
 function burst(x, y, kind, n) {
   return Array.from({ length: n }, () => ({ x, y, vx: (Math.random() - 0.5) * (kind === 'spark' ? 300 : 120), vy: (Math.random() - 0.5) * (kind === 'spark' ? 300 : 120), life: 20, max: 20, kind }));

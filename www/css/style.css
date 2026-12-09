@@ -1471,3 +1471,32 @@ body[data-screen="game"]:has(.mgame) { background: radial-gradient(ellipse at to
 .race-cup p { margin: 0; text-align: center; font-size: .95rem; }
 .race-cuptitle { text-align: center; font-weight: 800; font-size: 1.2rem; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .pad .fire.has { animation: none; } }
+/* Mini Bólidos: aviso de girar el móvil y modo horizontal */
+.race-rotate { display: none; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .race-wrap:not(.rot-ok) .race-rotate { display: flex; position: absolute; inset: 0; z-index: 8; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; color: #fff; background: rgba(20,12,40,.9); }
+  .race-rotate b { font-size: 1.6rem; }
+  .race-rotate p { margin: 0; max-width: 260px; }
+  .race-rotate .rotphone { font-size: 72px; animation: rotphone 1.8s ease-in-out infinite; }
+}
+@keyframes rotphone { 0%, 20% { transform: rotate(0); } 50%, 80% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: landscape) and (max-height: 600px) {
+  body.in-race { overflow: hidden; }
+  body.in-race .topbar { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 60; padding: 0; gap: 6px; }
+  body.in-race .topbar .title, body.in-race .topbar .codepill { display: none; }
+  body.in-race .topbar .iconbtn { width: 38px; height: 38px; font-size: 1rem; opacity: .85; }
+  body.in-race .board-carrera .race-wrap { position: fixed; inset: 0; z-index: 50; border: 0; border-radius: 0; box-shadow: none; }
+  body.in-race .board-carrera canvas.race { height: 100vh; height: 100dvh; }
+  body.in-race .board-carrera .pad { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 0 calc(16px + env(safe-area-inset-left)) 0 calc(16px + env(safe-area-inset-left)); margin: 0; z-index: 55; pointer-events: none; }
+  body.in-race .board-carrera .pad button { pointer-events: auto; width: 74px; height: 74px; font-size: 1.9rem; opacity: .88; }
+  body.in-race .board-carrera .pad .gas { width: 92px; height: 92px; }
+  body.in-race .board-carrera .pad .fire:not(.has) { opacity: .5; }
+  body.in-race .board-carrera .padl { gap: 14px; }
+  body.in-race .board-carrera .race-hud { top: 8px; left: calc(8px + env(safe-area-inset-left)); }
+  body.in-race .board-carrera .race-cup { inset: 8% 20%; z-index: 56; }
+}
+/* Escaleras: ver las casillas sin escaleras ni toboganes por encima */
+.ewrap { position: relative; }
+.eboard .esvg:not(.enums) { transition: opacity .25s; }
+.eboard.peek .esvg:not(.enums) { opacity: .12; }
+.epeekbtn { display: block; margin: 6px 0 0 auto; position: relative; z-index: 6; border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .8rem; font-weight: 800; background: rgba(255,255,255,.92); color: #5c3d2e; box-shadow: 0 2px 6px rgba(0,0,0,.3); }

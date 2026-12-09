@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "8.6.2",
+    "@capacitor/screen-orientation": "^8.0.2",
     "peerjs": "1.5.5",
     "qrcode-generator": "^2.0.4"
   },
