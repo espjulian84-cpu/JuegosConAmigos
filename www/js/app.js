@@ -10,6 +10,8 @@ import { esc, PLAYER_COLORS, TEAM_NAMES, TEAM_EMOJI, TEAM_COLORS, GameError } fr
 import { qrcode } from '../vendor/qrcode.mjs';
 import { openSelfie, validPhoto } from './selfie.js';
 import { VERSION } from './version.js';
+import { TRASTADAS, MAX_BOLSA, hazana, randomTrastada, validBolsa, applyTrastada, clearTrastadas } from './trastadas.js';
+import { recordResult, resultHTML, rankingHTML, champOf, setNoSave, resetDB } from './piques.js';
 
 const DOWNLOAD_URL = 'https://github.com/espjulian84-cpu/JuegosConAmigos/releases/latest/download/JuegosConAmigos.apk';
 const AVATARS = ['🦊', '🐼', '🐸', '🐯', '🐵', '🐰', '🦄', '🐙', '🐨', '🦁', '🐷', '🐮', '🐔', '🐧', '🐲', '🦖', '👽', '🤖', '🐶', '🐱', '🦉', '🐢', '🦋', '🐝'];
@@ -27,6 +29,7 @@ const LS = {
 };
 let me = LS.get('me', null);
 if (!me) { me = { pid: randCode(6), name: '', avatar: AVATARS[Math.floor(Math.random() * 8)] }; LS.set('me', me); }
+setNoSave(TEST);
 if (TEST) me = { pid: params.get('pid'), name: params.get('name') || 'Test', avatar: AVATARS[params.get('pid').charCodeAt(0) % AVATARS.length] };
 const saveMe = () => LS.set('me', me);
 let friends = LS.get('friends', []);
@@ -121,7 +124,7 @@ async function createRoom() {
     try {
       S.host = await net.hostRoom(code, { onConn: () => {}, onMsg: hostMsg, onClose: hostClose, onError: (e) => console.warn(e) });
       S.mode = 'host';
-      S.room = { code, hostPid: me.pid, hostV: VERSION, players: [{ ...me, online: true, v: VERSION }], sel: GAMES[0].id, teamMode: false, teams: {}, opts: {}, gameId: null, seats: null, state: null, gameNo: 0 };
+      S.room = { code, hostPid: me.pid, hostV: VERSION, players: [{ ...me, online: true, v: VERSION }], sel: GAMES[0].id, teamMode: false, teams: {}, opts: {}, gameId: null, seats: null, state: null, gameNo: 0, bolsa: { [me.pid]: validBolsa(LS.get('bolsa', [])) } };
       S.screen = 'lobby'; keepAwake(true); render();
       return;
     } catch (e) {
@@ -150,6 +153,8 @@ function hostMsg(connId, m) {
     p.avatar = String(m.avatar || '🙂').slice(0, 4);
     p.photo = validPhoto(m.photo) ? m.photo : null;
     p.v = String(m.v || 'antigua').slice(0, 12);
+    r.bolsa = r.bolsa || {};
+    if (!r.bolsa[pid]) r.bolsa[pid] = validBolsa(m.bolsa);
     p.online = true;
     for (const [cid, ppid] of S.connPid) if (ppid === pid && cid !== connId) S.connPid.delete(cid);
     S.connPid.set(connId, pid);
@@ -174,6 +179,9 @@ function hostMsg(connId, m) {
   } else if (m.t === 'in') {
     const pid = S.connPid.get(connId);
     if (pid && r.seats) { const seat = r.seats.indexOf(pid); if (seat >= 0) S.rtInputs[seat] = m.i; }
+  } else if (m.t === 'trick') {
+    const pid = S.connPid.get(connId);
+    if (pid) { const err = useTrick(pid, String(m.id), m.to, String(m.owner || pid)); if (err) S.host.send(connId, { t: 'err', msg: err }); }
   } else if (m.t === 'act') {
     const pid = S.connPid.get(connId);
     if (!pid || !r.state) return;
@@ -356,6 +364,95 @@ function timeLeft() {
   return Math.max(0, t.ms - (Date.now() - timerSeen.get(t.id)));
 }
 
+// ---------- trastadas: se ganan con jugadas buenas y se usan para fastidiar la pantalla de otros ----------
+const trickCool = new Map();
+function grantTrick(r, g, actor) {
+  const f = r.state && r.state.fx;
+  if (!f || f.id === r.trFxSeen) return;
+  r.trFxSeen = f.id;
+  const seat = hazana(g.id, f, actor);
+  if (seat == null || !r.seats || !r.seats[seat]) return;
+  const pid = r.seats[seat];
+  r.bolsa = r.bolsa || {};
+  const bag = r.bolsa[pid] || (r.bolsa[pid] = []);
+  if (bag.length >= MAX_BOLSA) return;
+  if (Date.now() - (trickCool.get(pid) || 0) < 90000) return; // como mucho una cada minuto y medio
+  trickCool.set(pid, Date.now());
+  const id = randomTrastada();
+  bag.push(id);
+  r.gift = { n: (r.gift ? r.gift.n : 0) + 1, pid, id };
+}
+function useTrick(pid, id, to, owner = pid) {
+  const r = S.room;
+  if (!r || !r.bolsa) return 'No tienes trastadas';
+  // en modo "en este móvil" se puede usar la trastada de cualquiera de los que juegan aquí
+  if (owner !== pid && S.mode !== 'local') return 'Esa trastada no es tuya';
+  const bag = r.bolsa[owner] || [];
+  const k = bag.indexOf(id);
+  if (k < 0) return 'Ya no tienes esa trastada';
+  const targets = r.players.filter((p) => p.pid !== owner && !p.bot && (to === 'all' || p.pid === to)).map((p) => p.pid);
+  if (!targets.length && S.mode !== 'local') return 'Elige a quién fastidiar';
+  bag.splice(k, 1);
+  const t = TRASTADAS[id];
+  r.trev = { n: (r.trev ? r.trev.n : 0) + 1, from: owner, to: targets, all: to === 'all', id, dur: t.s };
+  broadcastRoom();
+  return null;
+}
+function checkTrickEvents() {
+  const r = S.room;
+  if (!r) return;
+  const nameOf = (pid) => { const p = r.players.find((x) => x.pid === pid); return p ? esc(p.name) : '¿?'; };
+  // guardar mi bolsa en el móvil para otras partidas
+  if (r.bolsa && r.bolsa[me.pid] && S.mode !== 'demo') LS.set('bolsa', r.bolsa[me.pid]);
+  if (r.gift && r.gift.n !== S.giftSeen) {
+    const first = S.giftSeen == null && S.mode === 'client';
+    S.giftSeen = r.gift.n;
+    if (!first && S.screen === 'game') {
+      const t = TRASTADAS[r.gift.id];
+      if (r.gift.pid === me.pid || S.mode === 'local') { toast(`🎁 ¡${r.gift.pid === me.pid ? 'Has conseguido' : nameOf(r.gift.pid) + ' consigue'} una trastada! ${t.e} ${t.n}`); sound.play('special'); }
+      else toast(`🎁 ${nameOf(r.gift.pid)} ha ganado una trastada… ¡cuidado! 😈`);
+    }
+  }
+  if (r.trev && r.trev.n !== S.trevSeen) {
+    const first = S.trevSeen == null && S.mode === 'client';
+    S.trevSeen = r.trev.n;
+    if (first) return;
+    const ev = r.trev, t = TRASTADAS[ev.id];
+    const hitsMe = S.mode === 'local' ? true : ev.to.includes(me.pid);
+    if (hitsMe) { applyTrastada(ev.id, ev.dur); sound.play('bad'); if (navigator.vibrate) navigator.vibrate([80, 40, 80]); toast(`${t.e} ¡${nameOf(ev.from)} te ha hecho una trastada: ${t.n}!`); }
+    else if (ev.from === me.pid) toast(`😈 ¡Trastada enviada! ${t.e} ${t.n}`);
+    else toast(`${t.e} ${nameOf(ev.from)} le hace una trastada a ${ev.all ? 'todos' : ev.to.map(nameOf).join(', ')}`);
+    if (S.screen === 'game') renderGame(fx.snapshot(document.getElementById('board')));
+  }
+}
+function myTrickOwners(r) {
+  if (!r || !r.bolsa) return [];
+  const list = S.mode === 'local' ? r.players.filter((p) => !p.bot) : r.players.filter((p) => p.pid === me.pid);
+  return list.map((p) => ({ p })).filter((o) => (r.bolsa[o.p.pid] || []).length);
+}
+function trickBtnHTML(r) {
+  const owners = myTrickOwners(r);
+  const n = owners.reduce((a, o) => a + r.bolsa[o.p.pid].length, 0);
+  if (!n) return '';
+  return `<button class="trfab" data-a="tricks"><span>😈</span><b>${n}</b></button>`;
+}
+// las máquinas también usan sus trastadas de vez en cuando
+let botTrickAt = 0;
+function botTricks() {
+  const r = S.room;
+  if (!r || !r.bolsa || !r.state || (S.mode !== 'host' && S.mode !== 'local')) return;
+  if (Date.now() < botTrickAt) return;
+  botTrickAt = Date.now() + 15000 + Math.random() * 25000;
+  const humans = r.players.filter((p) => !p.bot && p.online !== false);
+  for (const p of r.players) {
+    const bag = r.bolsa[p.pid];
+    if (!p.bot || !bag || !bag.length || !humans.length || Math.random() < 0.5) continue;
+    const target = humans[Math.floor(Math.random() * humans.length)];
+    setTimeout(() => useTrick(p.pid, bag[0], target.pid), 500);
+    break;
+  }
+}
+
 function doAction(seat, action) {
   const r = S.room;
   if (seat !== 'sys' && (seat == null || seat < 0)) return 'Estás mirando la partida';
@@ -363,6 +460,7 @@ function doAction(seat, action) {
   try {
     r.state = g.action(r.state, seat, action || {});
     r.fzN = (r.fzN || 0) + 1;
+    try { grantTrick(r, g, seat); } catch (e) { console.warn('trastadas', e); }
   } catch (e) {
     if (e instanceof GameError) return e.message;
     console.error(e);
@@ -457,7 +555,7 @@ async function joinRoom(code) {
 async function connectClient() {
   S.conn = await net.joinRoom(S.code, { onMsg: clientMsg, onClose: clientClosed });
   S.lastMsg = Date.now();
-  S.conn.send({ t: 'hello', pid: me.pid, name: me.name, avatar: me.avatar, photo: validPhoto(me.photo) ? me.photo : null, v: VERSION });
+  S.conn.send({ t: 'hello', pid: me.pid, name: me.name, avatar: me.avatar, photo: validPhoto(me.photo) ? me.photo : null, v: VERSION, bolsa: validBolsa(LS.get('bolsa', [])) });
 }
 function clientMsg(m) {
   if (S.mode !== 'client') return;
@@ -484,6 +582,7 @@ async function reconnect() {
 }
 
 function leave(silent) {
+  clearTrastadas();
   if (S.mode === 'host') { try { S.host.broadcast({ t: 'bye' }); } catch {} setTimeout(() => S.host && S.host.close(), 300); }
   if (S.mode === 'client' && S.conn) S.conn.close();
   if (S.demo) { clearTimeout(S.demo.timer); S.demo = null; }
@@ -522,7 +621,7 @@ function startLocal() {
   if (!checkName()) return;
   S.mode = 'local';
   S.room = {
-    code: null, hostPid: me.pid, sel: GAMES[0].id, teamMode: false, teams: {}, opts: {}, gameId: null, seats: null, state: null, gameNo: 0,
+    code: null, hostPid: me.pid, sel: GAMES[0].id, teamMode: false, teams: {}, opts: {}, gameId: null, seats: null, state: null, gameNo: 0, bolsa: { [me.pid]: validBolsa(LS.get('bolsa', [])) },
     players: [{ ...me, online: true }, { pid: 'B0' + randCode(3), name: 'Robotín', avatar: '🤖', online: true, bot: true }],
   };
   S.screen = 'lobby'; render();
@@ -559,6 +658,8 @@ function onRoomUpdated() {
   const r = S.room;
   if (!r) return;
   setTimeout(botTick, 0);
+  checkTrickEvents();
+  if (r.gameId && r.state) botTricks();
   if (r.teamDraw && r.teamDraw !== S.teamDrawSeen) { if (S.teamDrawSeen != null || S.mode === 'host' || S.mode === 'local') setTimeout(showTeamDraw, 50); S.teamDrawSeen = r.teamDraw; }
   const rg = r.gameId && r.state && getGame(r.gameId);
   if (rg && rg.realtime) {
@@ -799,7 +900,7 @@ function render() {
 
 function homeHTML() {
   const tabs = `<nav class="tabs">
-    ${[['play', '🎮', 'Jugar'], ['games', '📚', 'Juegos'], ['friends', '👥', 'Amigos']].map(([id, ic, label]) =>
+    ${[['play', '🎮', 'Jugar'], ['games', '📚', 'Juegos'], ['ranking', '🏆', 'Marcador'], ['friends', '👥', 'Amigos']].map(([id, ic, label]) =>
       `<button class="${S.tab === id ? 'on' : ''}" data-tab="${id}"><span>${ic}</span>${label}</button>`).join('')}
   </nav>`;
   let body = '';
@@ -844,6 +945,8 @@ function homeHTML() {
       <div class="wishlist">${wishlist.length ? wishlist.map((w, i) => `
         <div class="wish"><span class="wstar">🌟</span><div class="grow"><b>${esc(w.name)}</b>${w.note ? `<small>${esc(w.note)}</small>` : ''}</div>
         <button class="iconbtn" data-delwish="${i}" title="Borrar">🗑️</button></div>`).join('') : '<p class="hint center">Todavía no has apuntado ninguno</p>'}</div>`;
+  } else if (S.tab === 'ranking') {
+    body = rankingHTML(getGame);
   } else {
     body = `
       <h2 class="sect">👥 Mis amigos</h2>
@@ -931,6 +1034,8 @@ function lobbyHTML() {
       return `<div class="optchoice"><div class="optlabel">${op.label}</div><div class="chips">${op.choices.map((c, ci) => `<button class="chip ${c.v === cur ? 'on' : ''}" data-opt="${g.id}|${op.id}|${ci}">${c.label}</button>`).join('')}</div></div>`;
     }).join('')}
     ${g.noFrenzy || g.realtime ? '' : `<div class="teamrow"><label class="switch" data-frenzy><input type="checkbox" ${r.frenzy ? 'checked' : ''} disabled><span></span> ⚡ Modo frenético: 30 segundos por jugada</label></div>`}
+    <div class="teamrow"><label class="switch" data-castigo><input type="checkbox" ${r.castigo ? 'checked' : ''} disabled><span></span> 😈 Castigo para el que pierde</label></div>
+    ${champLine(g)}
     ${g.teams ? `<div class="seg"><button class="${r.teamMode ? '' : 'on'}" data-mode="solo">👤 Cada uno por su cuenta</button><button class="${r.teamMode ? 'on' : ''}" data-mode="teams">🤝 Por equipos${g.teams === 'pairs4' ? ' (parejas)' : ''}</button></div>
       ${r.teamMode ? `${teamColumns(r, true)}<div class="row center"><button class="btn c3" data-a="shuffleteams">🎲 Sortear equipos</button></div><p class="hint light">Toca a un jugador para cambiarlo de equipo.</p>` : ''}` : ''}
     ${r.players.length < MAX_PLAYERS ? `<div class="row">${local ? '<button class="btn ghost" data-a="addlocal">➕ Añadir persona</button>' : ''}<button class="btn ghost" data-a="addbot">🤖 Añadir máquina</button></div>` : ''}
@@ -941,7 +1046,7 @@ function lobbyHTML() {
       <p class="hint light center">Toca un juego para pedírselo al anfitrión. Él elige y empieza la partida.</p>
       ${gameList('data-vote')}
     </details>
-    <div class="card waiting"><div class="gpi big">${g.icon}</div><div>Juego elegido: <b>${g.name}</b>${r.teamMode ? ' · 🤝 por equipos' : ''}${r.frenzy && !g.noFrenzy && !g.realtime ? ' · ⚡ <b>frenético</b> (30 s por jugada)' : ''}</div>
+    <div class="card waiting"><div class="gpi big">${g.icon}</div><div>Juego elegido: <b>${g.name}</b>${r.teamMode ? ' · 🤝 por equipos' : ''}${r.frenzy && !g.noFrenzy && !g.realtime ? ' · ⚡ <b>frenético</b> (30 s por jugada)' : ''}${r.castigo ? ' · 😈 <b>con castigo</b>' : ''}</div>${champLine(g)}
       <div class="hint">${(g.options || []).map((op) => { const v = gameOptions(r, g)[op.id]; return op.type === 'bool' ? `${op.label}: ${v ? 'sí' : 'no'}` : `${op.label}: ${op.choices.find((c) => c.v === v)?.label}`; }).join(' · ')}</div>
       <button class="btn small" data-rules="${g.id}">📖 Cómo se juega</button><div class="dots">Esperando a que el anfitrión empiece<span>.</span><span>.</span><span>.</span></div></div>`;
 
@@ -971,6 +1076,25 @@ function visibleState() {
   if (!g.viewFor || S.mode === 'client' || S.mode === 'demo') return r.state;
   const seat = mySeat();
   return seat == null ? r.state : g.viewFor(r.state, seat);
+}
+
+// ---------- piques: se apunta cada partida terminada (una vez por móvil) ----------
+function champLine(g) {
+  const c = champOf(g.id);
+  return c ? `<div class="champline">👑 Campeón de ${g.name}: <b>${esc(c.avatar)} ${esc(c.name)}</b> ¡a por él!</div>` : '';
+}
+function pqSummary(r, g, s) {
+  const key = `${r.code || 'L'}|${r.gameNo}|${r.gameId}|${(r.seats || []).join(',')}`;
+  if (S.pq && S.pq.key === key) return S.pq.sum;
+  let sum = null;
+  try {
+    const players = r.seats.map((pid) => { const p = r.players.find((x) => x.pid === pid) || { pid, name: '¿?', avatar: '❔' }; return { key: p.bot ? 'bot:' + p.name : p.pid, name: p.name, avatar: p.avatar, bot: !!p.bot }; });
+    const w = s.winner;
+    const winners = w == null ? [] : s.teams ? r.seats.map((_, k) => (s.teams[k] === s.teams[w] ? k : -1)).filter((k) => k >= 0) : [w];
+    sum = recordResult({ gid: g.id, gname: g.name, players, winners, tie: !!s.tie || w == null, castigo: !!r.castigo, seed: key + '|' + w });
+  } catch (e) { console.warn('piques', e); }
+  S.pq = { key, sum };
+  return sum;
 }
 
 function makeCtx() {
@@ -1045,13 +1169,14 @@ function renderGame(before) {
       ${demo ? '' : `<button class="iconbtn" data-rules="${g.id}">❓</button>`}
       <button class="iconbtn" data-a="mute">${sound.isMuted() ? '🔇' : '🔊'}</button>
     </header>
+    ${demo ? '' : trickBtnHTML(r)}
     ${S.reconnecting ? '<div class="reconnect">📡 Reconectando…</div>' : ''}
     ${offline.length ? `<div class="reconnect warn">😴 Sin conexión: ${offline.map((p) => esc(p.name)).join(', ')}</div>` : ''}
     ${demo ? `<div class="democap"><span class="dstep">${S.demo.i}/${S.demo.steps.length}</span> ${esc(S.demo.say || '')}</div>` : ''}
     ${S.mode === 'local' && turn != null && !curtain ? `<div class="localturn">${ctx.avatar(turn)} ${isBotSeat(turn) ? `Piensa <b>${esc(ctx.players[turn])}</b>… 🤔` : `Turno de <b>${esc(ctx.players[turn])}</b>`}</div>` : ''}
     ${curtain ? `<div class="curtain"><div class="bigemoji">${ctx.avatar(turn)}</div><h2>Pasa el móvil a<br><b>${esc(ctx.players[turn])}</b></h2><p>Los demás, ¡no miréis! 🙈</p><button class="btn big c1" data-a="uncurtain">👀 Soy ${esc(ctx.players[turn])}, ver mi turno</button></div>` : `<main id="board" class="board-${g.id}"></main>`}
     ${demo && S.demo.done ? '<div class="endbar"><button class="btn big c1" data-a="demoagain">🔁 Ver otra vez</button><button class="btn big" data-a="leave">✅ ¡Entendido!</button></div>' : ''}
-    ${!demo && g.isOver(s) ? `<div class="endbar">${isHost
+    ${!demo && g.isOver(s) ? `<div class="endbar">${resultHTML(pqSummary(r, g, s), g.id)}${isHost
       ? '<button class="btn big c1" data-a="rematch">🔁 Revancha</button><button class="btn big" data-a="lobby">🏠 Cambiar de juego</button>'
       : '<div class="hint">Esperando al anfitrión para la revancha…</div>'}</div>` : ''}`;
   const board = document.getElementById('board');
@@ -1189,6 +1314,28 @@ function renderModal() {
     d.querySelector('[data-yes]').onclick = () => leave();
     const tl = d.querySelector('[data-tolobby]'); if (tl) tl.onclick = () => { S.modal = null; d.remove(); backToLobby(); };
     const ask = d.querySelector('[data-ask]'); if (ask) ask.onclick = () => { S.conn && S.conn.send({ t: 'askLobby' }); S.modal = null; d.remove(); toast('🙋 Petición enviada al anfitrión'); };
+  } else if (m.type === 'tricks') {
+    const r = S.room;
+    const owners = myTrickOwners(r);
+    const tgtSel = m.sel ? r.players.filter((p) => p.pid !== m.sel.owner && !p.bot) : [];
+    d.innerHTML = `<div class="sheet trsheet"><h3>😈 Tus trastadas</h3>
+      ${m.sel ? `<div class="trpicked">${TRASTADAS[m.sel.id].e} <b>${TRASTADAS[m.sel.id].n}</b><small>${TRASTADAS[m.sel.id].d} · ${TRASTADAS[m.sel.id].s} s</small></div>
+        <p class="hint center">¿A quién se la haces?</p>
+        <div class="stack">${tgtSel.map((p) => `<button class="btn big c3" data-to="${esc(p.pid)}">${avHTML(p)} ${esc(p.name)}</button>`).join('')}
+        ${tgtSel.length > 1 ? '<button class="btn big c1" data-to="all">😈 ¡A todos!</button>' : ''}${S.mode === 'local' && !tgtSel.length ? '<button class="btn big c1" data-to="all">😈 ¡Lanzarla!</button>' : ''}
+        <button class="btn" data-back>⬅️ Otra trastada</button></div>`
+      : `${owners.map((o) => `<div class="trown">${owners.length > 1 ? `<div class="trwho">${avHTML(o.p)} ${esc(o.p.name)}</div>` : ''}
+        <div class="trgrid">${(r.bolsa[o.p.pid] || []).map((id) => `<button class="trbtn" data-use="${id}" data-owner="${esc(o.p.pid)}"><span>${TRASTADAS[id].e}</span><b>${TRASTADAS[id].n}</b><small>${TRASTADAS[id].d}</small><em>${TRASTADAS[id].s} s</em></button>`).join('') || '<p class="hint">Sin trastadas todavía</p>'}</div></div>`).join('')}
+        <p class="hint center">Se consiguen (con suerte) haciendo jugadas buenas: comer fichas, cantar las cuarenta, un bazón… Como mucho ${MAX_BOLSA}. Se guardan para otras partidas.</p>
+        <button class="btn big" data-close>Cerrar</button>`}</div>`;
+    d.querySelectorAll('[data-use]').forEach((b) => b.onclick = () => { S.modal = { type: 'tricks', sel: { id: b.dataset.use, owner: b.dataset.owner } }; renderModal(); });
+    const bk = d.querySelector('[data-back]'); if (bk) bk.onclick = () => { S.modal = { type: 'tricks' }; renderModal(); };
+    d.querySelectorAll('[data-to]').forEach((b) => b.onclick = () => {
+      const { id, owner } = m.sel; const to = b.dataset.to;
+      S.modal = null; d.remove();
+      if (S.mode === 'client') S.conn && S.conn.send({ t: 'trick', id, to, owner });
+      else { const err = useTrick(S.mode === 'local' ? owner : me.pid, id, to, owner); if (err) toast(err); }
+    });
   } else if (m.type === 'asklobby') {
     d.innerHTML = `<div class="sheet"><div class="bigemoji">${esc(m.avatar)}</div><h3>${esc(m.name)} quiere volver a la sala</h3><div class="stack"><button class="btn big c3" data-tolobby>🏠 Volver todos a la sala</button><button class="btn big" data-close>🎮 Seguir jugando</button></div></div>`;
     d.querySelector('[data-tolobby]').onclick = () => { S.modal = null; d.remove(); backToLobby(); };
@@ -1221,6 +1368,7 @@ function bind() {
       case 'mute': sound.toggleMute(); el.textContent = sound.isMuted() ? '🔇' : '🔊'; break;
       case 'start': startGame(); break;
       case 'rematch': rematch(); break;
+      case 'tricks': S.modal = { type: 'tricks' }; renderModal(); break;
       case 'lobby': backToLobby(); break;
       case 'share': (async () => {
         const text = inviteText(r.code);
@@ -1276,6 +1424,8 @@ function bind() {
   if (tm) tm.onchange = () => { S.room.teamMode = tm.checked; if (tm.checked && !Object.keys(S.room.teams).length) S.room.players.forEach((p, i) => { S.room.teams[p.pid] = i % 2; }); broadcastRoom(); };
   on('[data-rules]', (el) => { S.modal = { type: 'rules', gameId: el.dataset.rules }; sound.play('click'); renderModal(); });
   on('[data-demo]', (el) => { sound.play('click'); startDemo(el.dataset.demo); });
+  on('[data-castigo]', () => { S.room.castigo = !S.room.castigo; sound.play('click'); broadcastRoom(); if (S.room.castigo) toast('😈 El que pierda tendrá un castigo gracioso'); });
+  on('[data-a="pqreset"]', () => { if (confirm('¿Borrar todo el marcador, rachas y trofeos de este móvil?')) { resetDB(); render(); toast('🗑️ Marcador borrado'); } });
   on('[data-frenzy]', () => { S.room.frenzy = !S.room.frenzy; sound.play('click'); broadcastRoom(); if (S.room.frenzy) toast('⚡ Modo frenético: 30 segundos por jugada o mueve la máquina'); });
   on('[data-opt]', (el) => {
     const r = S.room; const [gid, oid, val] = el.dataset.opt.split('|');

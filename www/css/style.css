@@ -1779,3 +1779,90 @@ body[data-screen="game"]:has(.mgame) { background: radial-gradient(ellipse at to
 .brcard.off { opacity: .45; }
 .glike { font-size: .85rem; color: var(--muted); font-weight: 700; margin: -2px 0 4px; }
 .gplike { display: block; font-style: normal; font-size: .7rem; font-weight: 700; opacity: .75; line-height: 1.1; }
+
+/* ===== Piques: marcador, rachas, trofeos y castigos ===== */
+.pqres { display: grid; gap: 8px; background: rgba(255,255,255,.95); border-radius: 20px; padding: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.25); color: var(--ink); }
+.pqmini { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-weight: 700; font-size: 1rem; }
+.pqmini span { background: #f1f3f5; border-radius: 12px; padding: 4px 10px; }
+.pqmini span.lead { background: #fff3bf; box-shadow: 0 0 0 2px #ffd43b; }
+.pqmini b { font-size: 1.2rem; margin-left: 4px; }
+.pqmini i { font-style: normal; opacity: .5; }
+.pqbit { border-radius: 14px; padding: 8px 10px; font-size: .95rem; animation: popin .5s both; }
+.pqbit small { display: block; opacity: .7; font-size: .78rem; }
+.pqbit.fire { background: linear-gradient(90deg, #ffe8cc, #fff4e6); }
+.pqbit.crown { background: linear-gradient(90deg, #fff3bf, #fff9db); }
+.pqbit.troph { background: linear-gradient(90deg, #e5dbff, #f3f0ff); }
+.pqbit:nth-child(2) { animation-delay: .3s; } .pqbit:nth-child(3) { animation-delay: .6s; } .pqbit:nth-child(4) { animation-delay: .9s; }
+.pqpun { background: linear-gradient(135deg, #862e9c, #d6336c); color: #fff; border-radius: 16px; padding: 10px 12px; text-align: center; animation: popin .6s 1s both; }
+.pqpunt { font-weight: 700; } .pqpunt b { color: #ffe066; }
+.pqpuntxt { font-size: 1.15rem; font-weight: 900; margin-top: 4px; }
+.champline { background: #fff3bf; color: #5c3c00; border-radius: 14px; padding: 8px 12px; font-weight: 700; text-align: center; margin: 6px 0; }
+.pqlist { display: grid; gap: 8px; }
+.pqrow { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 18px; padding: 10px 12px; box-shadow: 0 3px 0 rgba(0,0,0,.08); }
+.pqrow.first { box-shadow: 0 0 0 3px #ffd43b, 0 3px 0 rgba(0,0,0,.08); background: #fffdf0; }
+.pqpos { font-size: 1.4rem; width: 30px; text-align: center; font-weight: 900; }
+.pqav { font-size: 1.8rem; }
+.pqrow small { display: block; color: var(--muted); font-size: .78rem; }
+.pqrow b { font-size: 1.05rem; }
+.pqcrown, .pqfire { font-size: .85rem; font-weight: 800; }
+.pqtr { font-size: 1.1rem; letter-spacing: 2px; margin-top: 2px; }
+.pqw { font-size: 1.6rem; font-weight: 900; text-align: center; line-height: 1; }
+.pqw small { display: block; font-size: .65rem; color: var(--muted); font-weight: 700; }
+.pqchamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.pqchamp { background: #fff; border-radius: 16px; padding: 8px; display: grid; justify-items: center; text-align: center; border-top: 5px solid var(--gc); }
+.pqchamp span { font-size: 1.6rem; } .pqchamp b { font-size: .85rem; } .pqchamp em { font-style: normal; font-weight: 800; font-size: .85rem; color: #b8860b; }
+.pqtrophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.pqt { display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.6); border-radius: 14px; padding: 8px; opacity: .7; }
+.pqt.on { background: #fff; opacity: 1; box-shadow: 0 0 0 2px #b197fc; }
+.pqt > span { font-size: 1.7rem; }
+.pqt b { font-size: .85rem; display: block; } .pqt small { font-size: .72rem; color: var(--muted); display: block; } .pqt em { font-style: normal; font-size: .75rem; font-weight: 800; color: #7048e8; }
+.tabs button { min-width: 0; }
+
+/* ===== Trastadas ===== */
+.trfab { position: fixed; left: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 60; border: 0; width: 60px; height: 60px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #da77f2, #862e9c); box-shadow: 0 6px 0 #5f1f70, 0 10px 20px rgba(0,0,0,.4); color: #fff; animation: trpulse 1.6s infinite; }
+.trfab span { font-size: 1.9rem; } .trfab b { position: absolute; top: -4px; right: -4px; background: #ffd43b; color: #5c3c00; border-radius: 12px; padding: 0 7px; font-size: .9rem; }
+@keyframes trpulse { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.08) rotate(-6deg); } }
+.trgrid { display: grid; gap: 8px; }
+.trbtn { border: 0; border-radius: 16px; background: linear-gradient(135deg, #f3f0ff, #e5dbff); padding: 10px 12px; display: grid; grid-template-columns: 50px 1fr auto; grid-template-rows: auto auto; text-align: left; align-items: center; min-height: 64px; box-shadow: 0 4px 0 #b197fc; }
+.trbtn span { grid-row: 1 / 3; font-size: 2.2rem; } .trbtn b { font-size: 1.05rem; } .trbtn small { grid-column: 2; color: var(--muted); font-size: .78rem; } .trbtn em { grid-row: 1 / 3; grid-column: 3; font-style: normal; font-weight: 900; color: #7048e8; }
+.trwho { font-weight: 800; margin: 8px 0 4px; display: flex; gap: 6px; align-items: center; }
+.trpicked { text-align: center; font-size: 2.6rem; display: grid; } .trpicked b { font-size: 1.2rem; } .trpicked small { font-size: .85rem; color: var(--muted); }
+.trlayer { position: fixed; inset: 0; pointer-events: none; z-index: 900; }
+.tr { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.trbar { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.6); border-radius: 20px; padding: 4px 10px; }
+.trbar span { font-size: 1.2rem; } .trbar i { display: block; width: 90px; height: 8px; border-radius: 4px; background: #ffd43b; transform-origin: left; animation: trtime linear forwards; }
+@keyframes trtime { to { transform: scaleX(0); } }
+/* mancha de aceite */
+.tr-aceite i { position: absolute; background: radial-gradient(circle at 35% 30%, #4a4a4a, #0b0b0b 60%); opacity: .93; box-shadow: 0 0 0 6px rgba(0,0,0,.35), inset -8px -10px 18px rgba(255,255,255,.12); animation: trsplat .5s cubic-bezier(.2,1.6,.4,1) both, trdrip 9s ease-in forwards; }
+@keyframes trsplat { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes trdrip { to { translate: 0 60px; } }
+/* espejo, patas arriba, terremoto, mareo, lupa, niebla, disco */
+body.tr-on-espejo #board { transform: scaleX(-1); }
+body.tr-on-reves #board { transform: rotate(180deg); }
+body.tr-on-espejo.tr-on-reves #board { transform: scaleY(-1); }
+body.tr-on-terremoto #app { animation: trquake .12s infinite; }
+@keyframes trquake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-7px, 4px) rotate(-1.5deg); } 50% { transform: translate(6px, -5px) rotate(1deg); } 75% { transform: translate(-4px, -3px) rotate(-.5deg); } }
+body.tr-on-mareo #board { animation: trdizzy 3s ease-in-out infinite; }
+@keyframes trdizzy { 0%, 100% { transform: rotate(-14deg) scale(.92) skewX(6deg); } 50% { transform: rotate(14deg) scale(1.05) skewX(-6deg); } }
+body.tr-on-lupa #board { animation: trzoom 4s ease-in-out infinite; }
+@keyframes trzoom { 0% { transform: scale(2) translate(18%, 15%); } 33% { transform: scale(2.2) translate(-20%, 10%); } 66% { transform: scale(1.9) translate(10%, -18%); } 100% { transform: scale(2) translate(18%, 15%); } }
+body.tr-on-niebla #board { filter: blur(7px) contrast(.8); }
+.tr-niebla { background: radial-gradient(ellipse at 30% 40%, rgba(255,255,255,.55), transparent 60%), radial-gradient(ellipse at 70% 70%, rgba(255,255,255,.5), transparent 55%); animation: trfog 6s ease-in-out infinite alternate; }
+@keyframes trfog { to { background-position: 60px -40px, -50px 30px; } }
+body.tr-on-disco #app { animation: trdisco 1.2s linear infinite; }
+@keyframes trdisco { 0% { filter: hue-rotate(0) saturate(2); } 50% { filter: hue-rotate(180deg) saturate(3) invert(.15); } 100% { filter: hue-rotate(360deg) saturate(2); } }
+.tr-disco { background: repeating-conic-gradient(from 0deg, rgba(255,0,200,.18) 0 10deg, transparent 10deg 20deg, rgba(0,220,255,.18) 20deg 30deg, transparent 30deg 40deg); animation: trspin 3s linear infinite; inset: -50%; }
+@keyframes trspin { to { transform: rotate(360deg); } }
+/* bichos y burbujas */
+.tr-bichos i { position: absolute; left: -60px; font-style: normal; animation: trfly linear infinite both; }
+@keyframes trfly { 0% { transform: translate(0, 0) rotate(10deg); } 25% { transform: translate(30vw, -40px) rotate(-10deg); } 50% { transform: translate(55vw, 50px) rotate(15deg); } 75% { transform: translate(85vw, -30px) rotate(-5deg); } 100% { transform: translate(115vw, 20px); } }
+.tr-burbujas i { position: absolute; bottom: -130px; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.95), rgba(180,220,255,.35) 30%, rgba(255,150,255,.25) 70%, rgba(255,255,255,.6)); box-shadow: inset 0 0 12px rgba(255,255,255,.7); animation: trbubble linear infinite both; }
+@keyframes trbubble { 0% { transform: translate(0, 0); } 50% { transform: translate(30px, -55vh); } 100% { transform: translate(-20px, -120vh); } }
+/* tartazo */
+.tr-tarta i { position: absolute; left: 50%; top: 40%; width: 110vw; height: 80vh; transform: translate(-50%, -50%); background: radial-gradient(ellipse at 50% 45%, #fffdf5 35%, #fff3d6 55%, transparent 72%); filter: drop-shadow(0 8px 10px rgba(0,0,0,.25)); animation: trpie .35s cubic-bezier(.3,1.8,.5,1) both, trslide 10s ease-in forwards; }
+.tr-tarta b { position: absolute; left: 50%; top: 40%; font-size: 120px; transform: translate(-50%, -50%); animation: trpiehit .4s ease-in both; }
+@keyframes trpie { from { transform: translate(-50%, -50%) scale(.1); } }
+@keyframes trpiehit { from { transform: translate(-50%, 60vh) scale(.5); } to { transform: translate(-50%, -50%) scale(1.3); opacity: .2; } }
+@keyframes trslide { 60% { translate: 0 0; } to { translate: 0 35vh; opacity: .5; } }
+/* apagón */
+.tr-apagon { background: radial-gradient(circle 70px at var(--x) var(--y), transparent 0 60px, rgba(0,0,0,.97) 75px); }
