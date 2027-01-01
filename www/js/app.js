@@ -8,6 +8,7 @@ import * as sound from './sound.js';
 import * as fx from './fx.js';
 import { esc, PLAYER_COLORS, TEAM_NAMES, TEAM_EMOJI, TEAM_COLORS, GameError } from './util.js';
 import { qrcode } from '../vendor/qrcode.mjs';
+import { openSelfie, validPhoto } from './selfie.js';
 import { VERSION } from './version.js';
 
 const DOWNLOAD_URL = 'https://github.com/espjulian84-cpu/JuegosConAmigos/releases/latest/download/JuegosConAmigos.apk';
@@ -56,6 +57,8 @@ function toast(msg) {
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
 }
+// Figurita de un jugador: su selfi si tiene, y si no el emoticono
+const avHTML = (p) => (p && validPhoto(p.photo) ? `<img class="avimg" src="${p.photo}" alt="">` : (p ? p.avatar : '❔'));
 const vibrate = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -145,6 +148,7 @@ function hostMsg(connId, m) {
     }
     p.name = String(m.name || 'Jugador').slice(0, 16);
     p.avatar = String(m.avatar || '🙂').slice(0, 4);
+    p.photo = validPhoto(m.photo) ? m.photo : null;
     p.v = String(m.v || 'antigua').slice(0, 12);
     p.online = true;
     for (const [cid, ppid] of S.connPid) if (ppid === pid && cid !== connId) S.connPid.delete(cid);
@@ -453,7 +457,7 @@ async function joinRoom(code) {
 async function connectClient() {
   S.conn = await net.joinRoom(S.code, { onMsg: clientMsg, onClose: clientClosed });
   S.lastMsg = Date.now();
-  S.conn.send({ t: 'hello', pid: me.pid, name: me.name, avatar: me.avatar, v: VERSION });
+  S.conn.send({ t: 'hello', pid: me.pid, name: me.name, avatar: me.avatar, photo: validPhoto(me.photo) ? me.photo : null, v: VERSION });
 }
 function clientMsg(m) {
   if (S.mode !== 'client') return;
@@ -580,7 +584,7 @@ function showStartDraw() {
   const ps = r.seats.map((pid) => r.players.find((p) => p.pid === pid) || { name: '?', avatar: '❔' });
   const d = document.createElement('div');
   d.className = 'drawov';
-  d.innerHTML = `<div class="drawbox"><h3>🎲 ¿Quién empieza?</h3><div class="drawrow">${ps.map((p, i) => `<div class="dav" data-i="${i}"><span>${p.avatar}</span><b>${esc(p.name)}</b></div>`).join('')}</div><div class="drawres"></div></div>`;
+  d.innerHTML = `<div class="drawbox"><h3>🎲 ¿Quién empieza?</h3><div class="drawrow">${ps.map((p, i) => `<div class="dav" data-i="${i}"><span>${avHTML(p)}</span><b>${esc(p.name)}</b></div>`).join('')}</div><div class="drawres"></div></div>`;
   document.body.appendChild(d);
   const items = [...d.querySelectorAll('.dav')];
   const total = items.length * 3 + first + 1;
@@ -608,7 +612,7 @@ function showTeamDraw() {
   const d = document.createElement('div');
   d.className = 'drawov';
   const k = Math.max(...r.players.map((p) => r.teams[p.pid] ?? 0)) + 1;
-  d.innerHTML = `<div class="drawbox"><h3>🎲 Sorteo de equipos</h3><div class="tdraw">${r.players.map((p) => `<div class="tdp" data-t="${r.teams[p.pid] ?? 0}"><span>${p.avatar}</span><b>${esc(p.name)}</b><i>❔</i></div>`).join('')}</div></div>`;
+  d.innerHTML = `<div class="drawbox"><h3>🎲 Sorteo de equipos</h3><div class="tdraw">${r.players.map((p) => `<div class="tdp" data-t="${r.teams[p.pid] ?? 0}"><span>${avHTML(p)}</span><b>${esc(p.name)}</b><i>❔</i></div>`).join('')}</div></div>`;
   document.body.appendChild(d);
   const els = [...d.querySelectorAll('.tdp')];
   els.forEach((el, i) => {
@@ -809,7 +813,7 @@ function homeHTML() {
       </div>
       ${S.update ? `<a class="card updcard" href="${S.update.url}" target="_blank" rel="noopener"><span>🆕</span><div class="grow"><b>¡Hay una versión nueva! (${S.update.v})</b><small>Tienes la ${VERSION}. Toca para descargarla e instálala encima.</small></div><span>⬇️</span></a>` : ''}
       <div class="card me">
-        <button class="bigavatar" data-a="avatar" title="Cambiar avatar">${me.avatar}</button>
+        <button class="bigavatar" data-a="avatar" title="Cambiar avatar">${avHTML(me)}</button>
         <div class="grow"><label>Tu nombre</label><input id="name" maxlength="16" placeholder="¿Cómo te llamas?" value="${esc(me.name)}"></div>
       </div>
       <div class="menu">
@@ -865,7 +869,7 @@ function teamColumns(r, canEdit) {
   const k = r.players.length >= 6 && getGame(r.sel).teams !== 'pairs4' ? 3 : 2;
   return `<div class="teamcols" style="--k:${k}">${Array.from({ length: k }, (_, t) => `
     <div class="teamcol" style="--tc:${TEAM_COLORS[t]}"><div class="tchead">${TEAM_EMOJI[t]} ${TEAM_NAMES[t]}</div>
-    ${r.players.filter((p) => (r.teams[p.pid] ?? 0) === t).map((p) => `<button class="tcp" ${canEdit ? `data-team="${p.pid}"` : 'disabled'}>${p.avatar} ${esc(p.name)}</button>`).join('') || '<div class="tcempty">—</div>'}</div>`).join('')}</div>`;
+    ${r.players.filter((p) => (r.teams[p.pid] ?? 0) === t).map((p) => `<button class="tcp" ${canEdit ? `data-team="${p.pid}"` : 'disabled'}>${avHTML(p)} ${esc(p.name)}</button>`).join('') || '<div class="tcempty">—</div>'}</div>`).join('')}</div>`;
 }
 
 function teamChip(r, p, canEdit) {
@@ -882,7 +886,7 @@ function lobbyHTML() {
   const err = validateStart(r);
   const players = r.players.map((p, i) => `
     <div class="lplayer ${p.online ? '' : 'off'}" style="--pc:${PLAYER_COLORS[i]}">
-      ${local ? `<button class="lavatar" data-lavatar="${i}">${p.avatar}</button>` : `<span class="lavatar">${p.avatar}</span>`}
+      ${local ? `<button class="lavatar" data-lavatar="${i}">${avHTML(p)}</button>` : `<span class="lavatar">${avHTML(p)}</span>`}
       <div class="grow">${p.bot ? `<b>${esc(p.name)}</b> <small>(máquina)</small>` : local ? `<input class="lname" data-lname="${i}" maxlength="16" value="${esc(p.name)}">` : `<b>${esc(p.name)}</b>${p.pid === r.hostPid ? ' 👑' : ''}${p.pid === me.pid ? ' <small>(tú)</small>' : ''}${p.v && r.hostV && p.v !== r.hostV ? `<div class="verwarn">⚠️ Tiene otra versión (${esc(p.v)}). ¡Actualizad todos a la misma!</div>` : ''}`}</div>
       ${teamChip(r, p, isHost)}
       ${local && i > 0 ? `<button class="btn small rmbtn" data-rmlocal="${i}">✖ Quitar</button>` : ''}
@@ -980,7 +984,8 @@ function makeCtx() {
     mySeat: seat,
     local: S.mode === 'local',
     ui: S.ui,
-    avatar: (i) => (seatPlayers[i] ? seatPlayers[i].avatar : '❔'),
+    avatar: (i) => avHTML(seatPlayers[i]),
+    emoji: (i) => (seatPlayers[i] ? seatPlayers[i].avatar : '❔'),
     fmt: (l) => esc(l).replace(/\{(\d)\}/g, (_, i) => `<b style="color:${PLAYER_COLORS[i]}">${esc(names[i] || '?')}</b>`),
     winnerName: (w) => {
       if (s.teams) { const t = s.teams[w]; return `${TEAM_EMOJI[t]} <b>${TEAM_NAMES[t]}</b> (${names.filter((_, k) => s.teams[k] === t).map(esc).join(' y ')})`; }
@@ -1140,12 +1145,15 @@ function renderModal() {
   d.className = 'modal';
   if (m.type === 'avatar') {
     const target = m.local != null ? S.room.players[m.local] : me;
-    d.innerHTML = `<div class="sheet"><h3>Elige tu figurita</h3><div class="avgrid">${AVATARS.map((a) => `<button class="${a === target.avatar ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div><button class="btn" data-close>Cerrar</button></div>`;
-    d.querySelectorAll('[data-av]').forEach((b) => b.onclick = () => {
-      target.avatar = b.dataset.av;
-      if (m.local == null) saveMe();
-      S.modal = null; render();
-    });
+    const hasPhoto = validPhoto(target.photo);
+    d.innerHTML = `<div class="sheet"><h3>Elige tu figurita</h3>
+      <div class="avselfie">${hasPhoto ? `<img class="avimg big" src="${target.photo}" alt="">` : ''}<button class="btn big c1" data-selfie>📸 ${hasPhoto ? 'Otro selfi' : '¡Hazte un selfi!'}</button>${hasPhoto ? '<button class="btn" data-nophoto>🗑️ Quitar foto</button>' : ''}</div>
+      <p class="hint">${hasPhoto ? 'Ahora sale tu foto en las fichas. Si eliges un emoticono, se quita la foto.' : 'O elige un emoticono:'}</p>
+      <div class="avgrid">${AVATARS.map((a) => `<button class="${!hasPhoto && a === target.avatar ? 'on' : ''}" data-av="${a}">${a}</button>`).join('')}</div><button class="btn" data-close>Cerrar</button></div>`;
+    const done = () => { if (m.local == null) { saveMe(); const mp = S.room && S.room.players && S.room.players.find((x) => x.pid === me.pid); if (mp && mp !== me) { mp.avatar = me.avatar; mp.photo = me.photo || null; } } S.modal = null; render(); if (S.mode === 'client' && S.conn && m.local == null) S.conn.send({ t: 'hello', pid: me.pid, name: me.name, avatar: me.avatar, photo: validPhoto(me.photo) ? me.photo : null, v: VERSION }); else if (S.mode === 'host') broadcastRoom(); };
+    d.querySelectorAll('[data-av]').forEach((b) => b.onclick = () => { target.avatar = b.dataset.av; target.photo = null; done(); });
+    d.querySelector('[data-selfie]').onclick = () => { S.modal = null; d.remove(); openSelfie((url) => { target.photo = url; done(); toast('📸 ¡Foto puesta en tu ficha!'); }, { sound: (n) => sound.play(n) }); };
+    const np = d.querySelector('[data-nophoto]'); if (np) np.onclick = () => { target.photo = null; done(); };
   } else if (m.type === 'invitefriends') {
     const inRoom = new Set(S.room.players.map((p) => p.pid));
     const list = friends.filter((f) => !inRoom.has(f.pid));

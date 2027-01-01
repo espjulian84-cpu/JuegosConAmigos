@@ -1558,3 +1558,47 @@ body[data-screen="game"]:has(.mgame) { background: radial-gradient(ellipse at to
 .bgall span { text-align: center; font-size: .8rem; font-weight: 800; color: rgba(255,255,255,.45); border-radius: 6px; padding: 3px 0; }
 .bgall span.on { background: #fff; color: #222; }
 .bgall span.last { background: #ffd43b; }
+
+/* ===== Botones grandes en todos los juegos (mínimo ~46px) ===== */
+.btn.small { min-height: 46px; padding: 10px 16px; font-size: .95rem; }
+.chip { min-height: 44px; padding: 8px 16px; }
+.epeekbtn { min-height: 44px; padding: 10px 16px !important; font-size: .95rem !important; }
+.mbtn { min-height: 44px; padding: 10px 14px; }
+.mtrace { min-height: 44px; min-width: 44px; }
+.rtile { --tw: 36px; }
+.rrack .rtile { --tw: 42px; }
+.wsmall { width: 46px; height: 46px; font-size: 1.25rem; border-radius: 12px; }
+/* Letras cruzadas: el atril ocupa toda la fila y los botones pequeños van debajo */
+.wrackrow { flex-wrap: wrap; row-gap: 10px; }
+.wrackrow .wrack { order: -1; flex: 1 1 100%; justify-content: center; }
+.wtile { width: clamp(38px, 12vw, 52px); }
+/* Piezas del tablero: zona de toque más grande que el dibujo */
+.pawn::before, .tilebtn::before, .mprop::before { content: ''; position: absolute; inset: -6px; }
+.tilebtn { position: relative; }
+/* Bingo: cartón casi de borde a borde para casillas más grandes */
+.bgcard { padding: 5px; margin-left: -6px; margin-right: -6px; border-width: 3px; }
+.bggrid { gap: 4px; }
+.bgclaim .btn { min-height: 60px; font-size: 1.3rem; }
+
+/* ===== Selfi en las fichas ===== */
+.avimg { width: 1.2em; height: 1.2em; border-radius: 50%; object-fit: cover; vertical-align: middle; display: inline-block; box-shadow: 0 0 0 2px #fff; background: #fff; }
+.pchip .avatar .avimg, .lavatar .avimg, .bigavatar .avimg, .dav .avimg, .tdp .avimg { width: 100%; height: 100%; box-shadow: none; }
+.bigavatar { overflow: hidden; padding: 0; }
+.avimg.big { width: 96px; height: 96px; box-shadow: 0 0 0 4px var(--c1), 0 6px 14px rgba(0,0,0,.25); }
+.avselfie { display: grid; justify-items: center; gap: 10px; margin: 6px 0 4px; }
+.selfie .sheet { text-align: center; }
+.sfbox { position: relative; width: min(78vw, 300px); aspect-ratio: 1; margin: 6px auto; border-radius: 50%; overflow: hidden; background: #222; box-shadow: 0 0 0 6px var(--c1), 0 10px 24px rgba(0,0,0,.35); }
+.sfvid, .sfcan { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sfvid { transform: scaleX(-1); }
+.sfcan { display: none; }
+.sfring { position: absolute; inset: 14%; border: 3px dashed rgba(255,255,255,.6); border-radius: 50%; pointer-events: none; }
+.sfcan[style*="block"] ~ .sfring { display: none; }
+.sfcount { position: absolute; inset: 0; display: grid; place-items: center; font-size: 6rem; font-weight: 900; color: #fff; text-shadow: 0 4px 12px rgba(0,0,0,.6); pointer-events: none; }
+.sfcount.go { animation: sfcount .7s ease-out; }
+@keyframes sfcount { from { transform: scale(1.8); opacity: 0; } 30% { opacity: 1; } to { transform: scale(.8); opacity: .2; } }
+.sfbox.flash::after { content: ''; position: absolute; inset: 0; background: #fff; animation: sfflash .5s forwards; }
+@keyframes sfflash { to { opacity: 0; } }
+.sflabel { font-weight: 800; font-size: 1.1rem; min-height: 1.6em; margin: 8px 0; }
+.sfbtns { display: grid; gap: 12px; }
+.sfrow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sfrow .btn { white-space: normal; line-height: 1.15; }

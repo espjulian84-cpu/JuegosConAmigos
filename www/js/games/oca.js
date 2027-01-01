@@ -171,7 +171,7 @@ export default {
       const [r, c] = CELLS[p];
       const off = OFFSETS[Math.min(m, 6)][k];
       const sz = m > 3 ? 0.42 : m > 1 ? 0.55 : 0.72;
-      const svg = pieceSVG(s.ficha, PLAYER_COLORS[i], ctx.avatar(i));
+      const svg = pieceSVG(s.ficha, PLAYER_COLORS[i], ctx.emoji ? ctx.emoji(i) : ctx.avatar(i));
       return `<div class="otok ${svg ? 'pstyle' : 'tok3d'}" data-flip="o${i}" style="--pc:${PLAYER_COLORS[i]};left:${((c + 0.5 + off[0]) / 8) * 100}%;top:${((r + 0.5 + off[1]) / 8) * 100}%;width:${(sz / 8) * 100}%;margin:-${(sz / 16) * 100}% 0 0 -${(sz / 16) * 100}%;font-size:${(sz / 8) * 55}cqw">${svg || ctx.avatar(i)}</div>`;
     }).join('');
 
@@ -213,7 +213,7 @@ export default {
     const br = board.getBoundingClientRect();
     const cell = (n) => { const [r, c] = CELLS[n]; return { x: br.left + ((c + 0.5) / 8) * br.width, y: br.top + ((r + 0.5) / 8) * br.height, w: br.width / 8 }; };
     const size = br.width / 8 * 0.7;
-    const psvg = pieceSVG(ctx.state.ficha, PLAYER_COLORS[f.seat], ctx.avatar(f.seat));
+    const psvg = pieceSVG(ctx.state.ficha, PLAYER_COLORS[f.seat], ctx.emoji ? ctx.emoji(f.seat) : ctx.avatar(f.seat));
     const html = `<div class="otok ${psvg ? 'pstyle' : 'tok3d'} ghost" style="--pc:${PLAYER_COLORS[f.seat]};font-size:${size * 0.55}px">${psvg || ctx.avatar(f.seat)}</div>`;
     real.style.opacity = '0';
     let at = cell(f.from);

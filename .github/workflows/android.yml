@@ -42,7 +42,8 @@ jobs:
           npx cap add android
           npx --yes @capacitor/assets@3.0.5 generate --android --assetPath assets
           # permiso de vibración (avisos de turno)
-          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.CAMERA" />#' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml
           # enlaces de invitación (juegosconamigos://sala/CODE) abren la app directamente en la sala
           python3 - <<'PY'
           p = 'android/app/src/main/AndroidManifest.xml'
