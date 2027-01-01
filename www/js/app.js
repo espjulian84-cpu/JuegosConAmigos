@@ -404,19 +404,19 @@ function checkTrickEvents() {
   const nameOf = (pid) => { const p = r.players.find((x) => x.pid === pid); return p ? esc(p.name) : '¿?'; };
   // guardar mi bolsa en el móvil para otras partidas
   if (r.bolsa && r.bolsa[me.pid] && S.mode !== 'demo') LS.set('bolsa', r.bolsa[me.pid]);
+  // al entrar en una sala no se repiten los avisos antiguos
+  if (S.giftSeen === undefined) S.giftSeen = r.gift ? r.gift.n : 0;
+  if (S.trevSeen === undefined) S.trevSeen = r.trev ? r.trev.n : 0;
   if (r.gift && r.gift.n !== S.giftSeen) {
-    const first = S.giftSeen == null && S.mode === 'client';
     S.giftSeen = r.gift.n;
-    if (!first && S.screen === 'game') {
+    if (S.screen === 'game') {
       const t = TRASTADAS[r.gift.id];
       if (r.gift.pid === me.pid || S.mode === 'local') { toast(`🎁 ¡${r.gift.pid === me.pid ? 'Has conseguido' : nameOf(r.gift.pid) + ' consigue'} una trastada! ${t.e} ${t.n}`); sound.play('special'); }
       else toast(`🎁 ${nameOf(r.gift.pid)} ha ganado una trastada… ¡cuidado! 😈`);
     }
   }
   if (r.trev && r.trev.n !== S.trevSeen) {
-    const first = S.trevSeen == null && S.mode === 'client';
     S.trevSeen = r.trev.n;
-    if (first) return;
     const ev = r.trev, t = TRASTADAS[ev.id];
     const hitsMe = S.mode === 'local' ? true : ev.to.includes(me.pid);
     if (hitsMe) { applyTrastada(ev.id, ev.dur); sound.play('bad'); if (navigator.vibrate) navigator.vibrate([80, 40, 80]); toast(`${t.e} ¡${nameOf(ev.from)} te ha hecho una trastada: ${t.n}!`); }
@@ -583,6 +583,7 @@ async function reconnect() {
 
 function leave(silent) {
   clearTrastadas();
+  S.giftSeen = undefined; S.trevSeen = undefined;
   if (S.mode === 'host') { try { S.host.broadcast({ t: 'bye' }); } catch {} setTimeout(() => S.host && S.host.close(), 300); }
   if (S.mode === 'client' && S.conn) S.conn.close();
   if (S.demo) { clearTimeout(S.demo.timer); S.demo = null; }
@@ -801,7 +802,12 @@ function playEffects() {
       setTimeout(() => {
         if (!g.animate || f.type === 'win') sound.play(kind === 'win' ? 'win' : kind);
         const names = (r.seats || []).map((pid) => (r.players.find((p) => p.pid === pid) || {}).name || '?');
-        fx.banner(String(f.text).replace(/\{(\d)\}/g, (_, i) => names[i] || '?'), f.emoji || (kind === 'win' ? '🏆' : '✨'), kind);
+        const txt = String(f.text).replace(/\{(\d)\}/g, (_, i) => names[i] || '?'), em = f.emoji || (kind === 'win' ? '🏆' : '✨');
+        // los momentos grandes se ven como en el cine; los pequeños, con el cartel de siempre
+        const bigMoment = kind === 'win' || kind === 'capture' || (f.bannerDelay || 0) >= 400;
+        const bd = document.getElementById('board');
+        if (bigMoment && S.mode !== 'demo') fx.cinema({ text: txt, emoji: em, kind, focus: bd && bd.querySelector('.win, .trickwin, .last, .won, .hit, .sel') });
+        else fx.banner(txt, em, kind);
         if (kind === 'win') { fx.confetti(220); fx.fireworksShow(null, 7); vibrate([100, 60, 100, 60, 300]); }
         else vibrate(kind === 'capture' ? 140 : 40);
       }, (rolled ? 1500 : 120) + (f.bannerDelay || 0));
@@ -1169,7 +1175,7 @@ function renderGame(before) {
       ${demo ? '' : `<button class="iconbtn" data-rules="${g.id}">❓</button>`}
       <button class="iconbtn" data-a="mute">${sound.isMuted() ? '🔇' : '🔊'}</button>
     </header>
-    ${demo ? '' : trickBtnHTML(r)}
+    ${demo ? '' : trickBtnHTML(r) + trickBarHTML(r)}
     ${S.reconnecting ? '<div class="reconnect">📡 Reconectando…</div>' : ''}
     ${offline.length ? `<div class="reconnect warn">😴 Sin conexión: ${offline.map((p) => esc(p.name)).join(', ')}</div>` : ''}
     ${demo ? `<div class="democap"><span class="dstep">${S.demo.i}/${S.demo.steps.length}</span> ${esc(S.demo.say || '')}</div>` : ''}
@@ -1189,6 +1195,14 @@ function renderGame(before) {
     runPendingFx(board);
   } else S.pendingFx = null;
   bind();
+}
+
+// Marcador de trastadas: barrita bajo la cabecera con lo que tiene cada jugador (todos lo ven, siempre sincronizado)
+function trickBarHTML(r) {
+  if (!r.bolsa || !r.seats) return '';
+  const items = r.seats.map((pid) => ({ p: r.players.find((x) => x.pid === pid), n: (r.bolsa[pid] || []).length })).filter((x) => x.p && x.n);
+  if (!items.length) return '';
+  return `<div class="trstrip"><span class="trlbl">😈 Trastadas</span>${items.map((x) => `<span class="tritem">${avHTML(x.p)}<b>${esc(x.p.name)}</b><i>${'😈'.repeat(x.n)}</i></span>`).join('')}</div>`;
 }
 
 // En partidas por equipos, los marcadores se agrupan: Luna arriba a la derecha y Sol abajo a la izquierda

@@ -149,7 +149,7 @@ export function rankingHTML(gameById = () => null) {
       <span class="pqw">${p.w}<small>victorias</small></span></div>`;
   }).join('');
   return `<h2 class="sect">🏆 Marcador entre amigos</h2>
-    <p class="hint">Se guarda en este móvil: cada partida terminada suma. ¿Quién manda en tu pandilla?</p>
+    <p class="hint light">Se guarda en este móvil: cada partida terminada suma. ¿Quién manda en tu pandilla?</p>
     <div class="pqlist">${rows}</div>
     ${champs.length ? `<h2 class="sect">👑 Campeones de cada juego</h2><div class="pqchamps">${champs.map((c) => { const g = gameById(c.gid); return g ? `<div class="pqchamp" style="--gc:${g.color}"><span>${g.icon}</span><b>${esc(g.name)}</b><em>👑 ${esc(c.p.avatar)} ${esc(c.p.name)}</em></div>` : ''; }).join('')}</div>` : ''}
     <h2 class="sect">🏅 Trofeos</h2>

@@ -417,3 +417,43 @@ export async function roll3D(value, fromEl, toRect, playSound) {
   await wrap.animate([{ transform: pos(to.x + 15, to.y, 1), opacity: 1 }, { transform: pos(b.x, b.y, 0.35), opacity: 0.2 }], { duration: 380, easing: 'ease-in', fill: 'forwards' }).finished;
   wrap.remove();
 }
+
+// ------------------------------------------------------------------ CINE
+// Momento de película: bandas negras, cámara que se acerca a la jugada, líneas de velocidad y título letra a letra.
+let cineBusy = null;
+export async function cinema({ text, emoji = '✨', kind = 'special', focus = null }) {
+  if (cineBusy) { cineBusy.remove(); cineBusy = null; }
+  document.querySelectorAll('.fxbanner').forEach((b) => b.remove());
+  const big = kind === 'win';
+  const dur = big ? 3000 : kind === 'capture' ? 2200 : 1900;
+  const d = document.createElement('div');
+  d.className = `cine ${kind}`;
+  d.style.setProperty('--dur', `${dur}ms`);
+  const letters = [...String(text)].map((ch, i) => `<span style="animation-delay:${180 + i * 28}ms">${ch === ' ' ? '&nbsp;' : ch.replace(/[<>&]/g, '')}</span>`).join('');
+  d.innerHTML = `<div class="cvig"></div><div class="clines"></div>${big ? '<div class="crays"></div>' : ''}<div class="cbar top"></div><div class="cbar bot"></div>
+    <div class="ctitle"><div class="cemoji">${emoji}</div><div class="ctext">${letters}</div></div>`;
+  document.body.appendChild(d);
+  cineBusy = d;
+  // cámara: se acerca a la jugada y vuelve
+  const board = document.getElementById('board');
+  if (board && !board.querySelector('canvas')) {
+    const br = board.getBoundingClientRect();
+    let ox = 50, oy = 50;
+    if (focus) { const r = focus.getBoundingClientRect(); ox = ((r.left + r.width / 2 - br.left) / br.width) * 100; oy = ((r.top + r.height / 2 - br.top) / br.height) * 100; }
+    const z = big ? 1.12 : 1.32;
+    board.style.transformOrigin = `${Math.max(0, Math.min(100, ox))}% ${Math.max(0, Math.min(100, oy))}%`;
+    board.animate([
+      { transform: 'none', filter: 'none' },
+      { transform: `scale(${z}) rotate(${kind === 'capture' ? -1.5 : 0}deg)`, filter: 'saturate(1.5) contrast(1.1)', offset: 0.22 },
+      { transform: `scale(${z + 0.04})`, filter: 'saturate(1.4) contrast(1.08)', offset: 0.7 },
+      { transform: 'none', filter: 'none' },
+    ], { duration: dur, easing: 'cubic-bezier(.65,0,.25,1)' });
+  }
+  if (kind === 'capture') { flash('#ff6b6b'); screenShake(10); }
+  if (big) flash('#fff3bf');
+  await wait(dur);
+  d.classList.add('out');
+  await wait(380);
+  d.remove();
+  if (cineBusy === d) cineBusy = null;
+}
