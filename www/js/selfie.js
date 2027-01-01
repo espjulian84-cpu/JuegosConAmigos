@@ -27,14 +27,15 @@ const swirl = (cx, cy, R, k) => (x, y, t) => {
 };
 const chain = (...fs) => (x, y, t) => fs.reduce(([a, b], f) => f(a, b, t), [x, y]);
 const W = WORK;
+// Efectos suaves: graciosos, pero que se te siga reconociendo
 const EFFECTS = [
-  { name: 'Cabezón', map: bulge(W * 0.5, W * 0.45, W * 0.48, 1.3) },
-  { name: 'Ojos saltones', map: chain(bulge(W * 0.38, W * 0.42, W * 0.17, 1.6), bulge(W * 0.62, W * 0.42, W * 0.17, 1.6)) },
-  { name: 'Bocazas', map: bulge(W * 0.5, W * 0.68, W * 0.24, 1.6) },
-  { name: 'Cara de pera', map: chain(pinch(W * 0.5, W * 0.3, W * 0.32, 1), bulge(W * 0.5, W * 0.72, W * 0.34, 1)) },
-  { name: 'Remolino', map: swirl(W * 0.5, W * 0.5, W * 0.5, 3.2) },
-  { name: 'Narizotas', map: bulge(W * 0.5, W * 0.55, W * 0.2, 1.8) },
-  { name: 'Carita de pez', map: chain(pinch(W * 0.5, W * 0.5, W * 0.5, 0.9), bulge(W * 0.5, W * 0.66, W * 0.16, 1.4)) },
+  { name: 'Cabezón', map: bulge(W * 0.5, W * 0.45, W * 0.48, 0.55) },
+  { name: 'Ojos saltones', map: chain(bulge(W * 0.38, W * 0.42, W * 0.13, 0.75), bulge(W * 0.62, W * 0.42, W * 0.13, 0.75)) },
+  { name: 'Bocazas', map: bulge(W * 0.5, W * 0.68, W * 0.2, 0.7) },
+  { name: 'Cara de pera', map: chain(pinch(W * 0.5, W * 0.3, W * 0.3, 0.45), bulge(W * 0.5, W * 0.72, W * 0.3, 0.45)) },
+  { name: 'Mareado', map: swirl(W * 0.5, W * 0.5, W * 0.5, 1.1) },
+  { name: 'Narizotas', map: bulge(W * 0.5, W * 0.55, W * 0.16, 0.8) },
+  { name: 'Mofletes', map: chain(bulge(W * 0.33, W * 0.6, W * 0.16, 0.6), bulge(W * 0.67, W * 0.6, W * 0.16, 0.6)) },
 ];
 const TINTS = [
   { name: '', f: '' }, { name: '', f: '' }, { name: '', f: '' },
@@ -89,7 +90,7 @@ function frame(src, out, fxc, t) {
   }
   g.putImageData(img, 0, 0);
   if (fxc.tint.f && t > 0) {
-    g.save(); g.globalAlpha = Math.min(1, t); g.filter = fxc.tint.f; g.drawImage(out, 0, 0); g.restore();
+    g.save(); g.globalAlpha = 0.45 * Math.min(1, t); g.filter = fxc.tint.f; g.drawImage(out, 0, 0); g.restore();
   }
   drawDeco(g, fxc.deco, S, (t - 0.55) / 0.45);
 }
