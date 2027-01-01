@@ -830,7 +830,7 @@ function homeHTML() {
       <div class="gamelist">${GAMES.map((g) => `
         <div class="gamecard" style="--gc:${g.color}">
           <div class="gicon">${g.icon}</div>
-          <div class="grow"><h3>${g.name}</h3><p>${g.blurb}</p>
+          <div class="grow"><h3>${g.name}</h3>${g.like ? `<div class="glike">(${g.like})</div>` : ''}<p>${g.blurb}</p>
           <div class="tags"><span>👤 ${g.minPlayers}-${g.maxPlayers}</span>${g.teams ? '<span>🤝 Equipos</span>' : ''}${g.realtime ? '<span>⚡ Tiempo real</span>' : ''}</div>
           <div class="row wrap gbtns"><button class="btn small" data-rules="${g.id}">📖 Cómo se juega</button>${g.demo ? `<button class="btn small c1" data-demo="${g.id}">▶ Ejemplo</button>` : ''}</div></div>
         </div>`).join('')}</div>
@@ -916,11 +916,11 @@ function lobbyHTML() {
   const gameList = (attr) => GAME_CATS.map(([cat, label]) => { const list = GAMES.filter((x) => (x.cat || 'mesa') === cat); return list.length ? `<div class="gpcat">${label}</div><div class="gamepick">${list.map((x) => { const vs = votersOf(x.id); return `
       <button class="gp ${x.id === r.sel ? 'on' : ''} ${!isHost && x.id === myVote ? 'voted' : ''}" ${attr}="${x.id}" style="--gc:${x.color}">
         ${vs.length ? `<span class="gpvotes">${vs.map((p) => esc(p.avatar)).join('')}</span>` : ''}
-        <span class="gpi">${x.icon}</span><b>${x.name}</b><small>${x.minPlayers === x.maxPlayers ? x.minPlayers : `${x.minPlayers}-${x.maxPlayers}`} 👤</small></button>`; }).join('')}</div>` : ''; }).join('');
+        <span class="gpi">${x.icon}</span><b>${x.name}</b>${x.like ? `<em class="gplike">(${x.like})</em>` : ''}<small>${x.minPlayers === x.maxPlayers ? x.minPlayers : `${x.minPlayers}-${x.maxPlayers}`} 👤</small></button>`; }).join('')}</div>` : ''; }).join('');
   const voteCount = Object.values(votes).filter((id) => id && r.players.some((p) => votes[p.pid] === id)).length;
   const picker = isHost ? `
     <details class="pickdd" ${S.pickOpen ? 'open' : ''}>
-      <summary><span class="gpi">${g.icon}</span><div class="grow"><small>Juego elegido${voteCount ? ` · 🙋 ${voteCount} ${voteCount === 1 ? 'petición' : 'peticiones'}` : ''}</small><b>${g.name}</b></div><span class="ddbtn">🎮 Cambiar ▾</span></summary>
+      <summary><span class="gpi">${g.icon}</span><div class="grow"><small>Juego elegido${voteCount ? ` · 🙋 ${voteCount} ${voteCount === 1 ? 'petición' : 'peticiones'}` : ''}</small><b>${g.name}</b>${g.like ? ` <em class="gplike">(${g.like})</em>` : ''}</div><span class="ddbtn">🎮 Cambiar ▾</span></summary>
     ${voteCount ? '<p class="hint light center">🙋 Las caritas son los juegos que piden tus amigos</p>' : ''}
     ${gameList('data-sel')}
     </details>
