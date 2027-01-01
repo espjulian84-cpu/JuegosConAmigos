@@ -11,7 +11,7 @@ import { qrcode } from '../vendor/qrcode.mjs';
 import { openSelfie, validPhoto } from './selfie.js';
 import { VERSION } from './version.js';
 import { TRASTADAS, MAX_BOLSA, hazana, randomTrastada, validBolsa, applyTrastada, clearTrastadas } from './trastadas.js';
-import { recordResult, resultHTML, rankingHTML, champOf, setNoSave, resetDB } from './piques.js';
+import { recordResult, resultHTML, rankingHTML, champOf, setNoSave, resetDB, TROPHIES, CASTIGOS, TITLES } from './piques.js';
 
 const DOWNLOAD_URL = 'https://github.com/espjulian84-cpu/JuegosConAmigos/releases/latest/download/JuegosConAmigos.apk';
 const AVATARS = ['🦊', '🐼', '🐸', '🐯', '🐵', '🐰', '🦄', '🐙', '🐨', '🦁', '🐷', '🐮', '🐔', '🐧', '🐲', '🦖', '👽', '🤖', '🐶', '🐱', '🦉', '🐢', '🦋', '🐝'];
@@ -952,7 +952,8 @@ function homeHTML() {
       </div>
       <div class="gamesmini">${GAMES.map((g) => `<div class="gmini" style="--gc:${g.color}"><span>${g.icon}</span>${g.name}</div>`).join('')}</div>
       <p class="foot">Los móviles se conectan por internet, estéis donde estéis (wifi o datos). Tu código de amigo: <b>${me.pid}</b><br>Versión ${VERSION}</p>
-      <button class="btn ghost" data-a="shareapp">📲 Pasar la app a un amigo</button>`;
+      <button class="btn ghost" data-a="shareapp">📲 Pasar la app a un amigo</button>
+      <button class="btn big c3" data-a="guide">📖 Instrucciones: cómo funciona todo</button>`;
   } else if (S.tab === 'games') {
     body = `
       <h2 class="sect">🎮 Juegos disponibles</h2>
@@ -974,7 +975,7 @@ function homeHTML() {
         <div class="wish"><span class="wstar">🌟</span><div class="grow"><b>${esc(w.name)}</b>${w.note ? `<small>${esc(w.note)}</small>` : ''}</div>
         <button class="iconbtn" data-delwish="${i}" title="Borrar">🗑️</button></div>`).join('') : '<p class="hint center">Todavía no has apuntado ninguno</p>'}</div>`;
   } else if (S.tab === 'ranking') {
-    body = rankingHTML(getGame);
+    body = `<button class="btn c3" data-a="guide">📖 Instrucciones: trofeos, trastadas y castigos</button>${rankingHTML(getGame)}`;
   } else {
     body = `
       <h2 class="sect">👥 Mis amigos</h2>
@@ -1364,7 +1365,7 @@ function renderModal() {
       : `${owners.map((o) => `<div class="trown">${owners.length > 1 ? `<div class="trwho">${avHTML(o.p)} ${esc(o.p.name)}</div>` : ''}
         <div class="trgrid">${(r.bolsa[o.p.pid] || []).map((id) => `<button class="trbtn" data-use="${id}" data-owner="${esc(o.p.pid)}"><span>${TRASTADAS[id].e}</span><b>${TRASTADAS[id].n}</b><small>${TRASTADAS[id].d}</small><em>${TRASTADAS[id].def ? '🤫 secreto' : TRASTADAS[id].s + ' s'}</em></button>`).join('') || '<p class="hint">Sin trastadas todavía</p>'}</div></div>`).join('')}
         <p class="hint center">Se consiguen (con suerte) haciendo jugadas buenas: comer fichas, cantar las cuarenta, un bazón… Como mucho ${MAX_BOLSA}. Se guardan para otras partidas.</p>
-        <button class="btn big" data-close>Cerrar</button>`}</div>`;
+        <button class="btn" data-a="guide">📖 ¿Cómo funcionan las trastadas?</button><button class="btn big" data-close>Cerrar</button>`}</div>`;
     d.querySelectorAll('[data-use]').forEach((b) => b.onclick = () => {
       const id = b.dataset.use, owner = b.dataset.owner;
       if (TRASTADAS[id].def) {
@@ -1383,6 +1384,38 @@ function renderModal() {
       if (S.mode === 'client') S.conn && S.conn.send({ t: 'trick', id, to, owner });
       else { const err = useTrick(S.mode === 'local' ? owner : me.pid, id, to, owner); if (err) toast(err); }
     });
+  } else if (m.type === 'guide') {
+    const sec = (id, t, body) => `<details class="gdsec" ${m.open === id ? 'open' : ''}><summary>${t}</summary><div class="gdbody">${body}</div></details>`;
+    d.innerHTML = `<div class="sheet guide"><h3>📖 Instrucciones</h3><p class="hint center">Toca cada apartado para ver cómo funciona.</p>
+      ${sec('jugar', '🎮 Cómo jugar con amigos', `<ol>
+        <li><b>Crear sala</b>: te da un código de 4 letras. Pásalo (o el enlace o el QR) a tus amigos y que pulsen <b>Unirme</b>. Da igual dónde estéis: wifi o datos.</li>
+        <li><b>Jugar todos en este móvil</b>: os vais pasando el teléfono. En juegos con cartas ocultas, la pantalla se tapa para que nadie mire.</li>
+        <li><b>🤖 Añadir máquina</b>: si falta gente, la máquina juega.</li>
+        <li>El anfitrión elige el juego; los demás pueden <b>🙋 pedir</b> a qué jugar. Cada juego tiene <b>📖 Cómo se juega</b> y <b>▶ Ejemplo</b> animado.</li>
+        <li><b>🔁 Revancha</b> al acabar, o <b>🏠 Cambiar de juego</b> sin deshacer el grupo.</li></ol>`)}
+      ${sec('trastadas', '😈 Trastadas', `<p>Son ventajas para fastidiar la pantalla de los demás unos segundos. Ellos siguen jugando… pero casi sin ver, así que es fácil equivocarse. <b>Los botones siguen en su sitio</b>.</p>
+        <ul><li><b>Cómo se consiguen</b>: solo con jugadas buenas y con algo de suerte (comer una ficha, meterla en casa, cantar las cuarenta, un bazón, resolver el ahorcado, ganar en juegos cortos…). Jugar mucho no da trastadas. Como mucho, una cada minuto y medio.</li>
+        <li><b>Máximo ${MAX_BOLSA}</b>. Se guardan en tu móvil para <b>usarlas en cualquier juego y momento</b>.</li>
+        <li>Pulsa el botón <b>😈</b> de abajo a la izquierda, elige la trastada y a quién (o <b>a todos</b>).</li>
+        <li>Arriba verás la barra <b>😈 Trastadas</b> con cuántas tiene cada jugador.</li></ul>
+        <div class="gdlist">${Object.values(TRASTADAS).map((t) => `<div><span>${t.e}</span><b>${t.n}</b><small>${t.d}${t.def ? '' : ` · ${t.s} s`}</small></div>`).join('')}</div>`)}
+      ${sec('escudo', '🛡️ Escudo rebote (secreto)', `<p>Es la trastada defensiva. <b>Nadie sabe que la tienes</b>: no sale en la barra de los demás.</p>
+        <ul><li>Actívala durante una partida desde el botón 😈. Verás un 🛡️ pequeño en tu pantalla.</li>
+        <li>La próxima trastada que te tiren en esa partida <b>rebota y le cae al que te la tiró</b>.</li>
+        <li>Se gasta al rebotar una vez, o cuando acaba la partida.</li></ul>`)}
+      ${sec('marcador', '🏆 Marcador, rachas y campeones', `<ul><li>Cada partida terminada se apunta en la pestaña <b>🏆 Marcador</b>: victorias, partidas y porcentaje de cada uno.</li>
+        <li><b>🔥 Racha</b>: victorias seguidas. ¡Se avisa a todos al final de la partida!</li>
+        <li><b>👑 Campeón</b>: el último que ganó cada juego. En la sala verás «¡a por él!».</li>
+        <li><b>Títulos</b> según tus victorias: ${TITLES.map(([k, t]) => `${t} (${k})`).join(' · ')}.</li>
+        <li>Se guarda en cada móvil. Puedes borrarlo desde la pestaña Marcador.</li></ul>`)}
+      ${sec('trofeos', '🏅 Trofeos', `<div class="gdlist">${Object.values(TROPHIES).map((t) => `<div><span>${t.e}</span><b>${t.n}</b><small>${t.d}</small></div>`).join('')}</div>`)}
+      ${sec('castigos', '😈 Castigo para el que pierde', `<p>Actívalo en la sala (<b>😈 Castigo para el que pierde</b>). Al acabar, a uno de los que pierden le toca un reto gracioso, el mismo en todos los móviles. Hay ${CASTIGOS.length} distintos, por ejemplo:</p><ul>${CASTIGOS.slice(0, 5).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`)}
+      ${sec('frenetico', '⚡ Modo frenético', '<p>Actívalo en la sala: cada jugada tiene <b>30 segundos</b>. Si se acaba el tiempo, la máquina mueve por ti.</p>')}
+      ${sec('mas', '✨ Más cosas', `<ul><li><b>📸 Selfi</b>: toca tu figurita para hacerte una foto con una transformación graciosa y usarla como ficha.</li>
+        <li><b>💬 Chat</b> con frases rápidas y emoticonos durante la partida.</li>
+        <li><b>👥 Amigos</b>: quien juega contigo se guarda, y puedes enviarle una invitación directa.</li>
+        <li><b>🎬 Momentos de cine</b>: las grandes jugadas se ven como en una película.</li></ul>`)}
+      <button class="btn big c1" data-close>¡Entendido!</button></div>`;
   } else if (m.type === 'asklobby') {
     d.innerHTML = `<div class="sheet"><div class="bigemoji">${esc(m.avatar)}</div><h3>${esc(m.name)} quiere volver a la sala</h3><div class="stack"><button class="btn big c3" data-tolobby>🏠 Volver todos a la sala</button><button class="btn big" data-close>🎮 Seguir jugando</button></div></div>`;
     d.querySelector('[data-tolobby]').onclick = () => { S.modal = null; d.remove(); backToLobby(); };
@@ -1416,6 +1449,7 @@ function bind() {
       case 'start': startGame(); break;
       case 'rematch': rematch(); break;
       case 'tricks': S.modal = { type: 'tricks' }; renderModal(); break;
+      case 'guide': S.modal = { type: 'guide' }; renderModal(); break;
       case 'lobby': backToLobby(); break;
       case 'share': (async () => {
         const text = inviteText(r.code);

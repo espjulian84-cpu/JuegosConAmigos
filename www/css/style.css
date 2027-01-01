@@ -1920,3 +1920,13 @@ body[data-screen="game"] .localturn { margin: 4px 6px; padding: 5px 10px; }
 #board .dpiece, #board .otok, #board .etok, #board .cytok, #board .rvd, #board .gks { transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
 #board .dpiece:active, #board .pawn:active { transform: scale(1.15); }
 .trshield { position: fixed; left: 18px; bottom: calc(152px + env(safe-area-inset-bottom)); z-index: 60; font-size: 1.6rem; filter: drop-shadow(0 0 8px #74c0fc); animation: trpulse 2s infinite; pointer-events: none; }
+/* ===== Instrucciones ===== */
+.guide .gdsec { background: #f8f9fa; border-radius: 16px; padding: 0 12px; }
+.guide .gdsec summary { font-weight: 900; font-size: 1.05rem; padding: 14px 0; cursor: pointer; list-style: none; }
+.guide .gdsec summary::after { content: '▾'; float: right; opacity: .5; }
+.guide .gdsec[open] summary::after { content: '▴'; }
+.guide .gdbody { padding-bottom: 12px; font-size: .95rem; line-height: 1.4; }
+.guide .gdbody li { margin: 5px 0; }
+.gdlist { display: grid; gap: 6px; margin-top: 8px; }
+.gdlist > div { display: grid; grid-template-columns: 40px 1fr; align-items: center; background: #fff; border-radius: 12px; padding: 6px 8px; }
+.gdlist span { grid-row: 1 / 3; font-size: 1.7rem; } .gdlist b { font-size: .92rem; } .gdlist small { color: var(--muted); font-size: .8rem; }
