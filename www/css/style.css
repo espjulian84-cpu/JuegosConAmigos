@@ -1935,12 +1935,27 @@ body[data-screen="game"] .localturn { margin: 4px 6px; padding: 5px 10px; }
 .savedcard small { display: block; color: var(--muted); font-size: .8rem; }
 .savedcard .svbtns { display: flex; gap: 4px; }
 .savedcard .svbtns .btn { padding: 10px 12px; min-height: 44px; }
-/* Bólidos en horizontal: el chat va abajo en el centro, entre los mandos, sin taparlos */
+}
+
+/* ===== Chat como botón flotante: ya no tapa nada del juego ===== */
+body.haschat #app { padding-bottom: 24px !important; }
+body.haschat .dicebar { bottom: calc(10px + var(--sab)); }
+body.haschat .toast { bottom: 100px; }
+.chatbar:not(.open) { left: auto; right: 10px; bottom: calc(86px + var(--sab)); width: auto; max-width: none; padding: 0; margin: 0; }
+.chatbar:not(.open) .cbline { position: relative; width: 56px; height: 56px; border-radius: 50%; padding: 0; justify-content: center; background: radial-gradient(circle at 35% 30%, #9775fa, #5f3dc4); box-shadow: 0 6px 0 #3b2390, 0 10px 20px rgba(0,0,0,.35); overflow: visible; }
+.chatbar:not(.open) .cbicon { font-size: 1.6rem; }
+.chatbar:not(.open) .cbopen { display: none; }
+.chatbar:not(.open) .cblast { position: absolute; right: 64px; top: 50%; transform: translateY(-50%); width: max-content; max-width: 62vw; background: #fff; color: var(--ink); border-radius: 16px 16px 4px 16px; padding: 8px 12px; box-shadow: 0 8px 20px rgba(0,0,0,.3); opacity: 0; pointer-events: none; font-size: .88rem; }
+.chatbar.flash:not(.open) .cblast { animation: cbbubble 4.5s forwards; }
+@keyframes cbbubble { 0% { opacity: 0; transform: translateY(-50%) scale(.6); } 8%, 85% { opacity: 1; transform: translateY(-50%) scale(1); } 100% { opacity: 0; } }
+.chatbar.flash:not(.open) .cbline { animation: cbflash2 .9s; }
+@keyframes cbflash2 { 0%, 60% { transform: scale(1.15); } }
+.chatbar.open { left: 0; right: 0; bottom: 0; }
 @media (orientation: landscape) and (max-height: 600px) {
-  body.in-race .chatbar { bottom: calc(8px + env(safe-area-inset-bottom)); left: calc(190px + env(safe-area-inset-left)); right: auto; width: max(150px, min(320px, calc(100vw - 480px - env(safe-area-inset-left) - env(safe-area-inset-right)))); margin: 0; padding: 0; z-index: 70; }
-  body.in-race .chatbar .cbline { height: 36px; opacity: .85; }
-  body.in-race .chatbar .cblast { font-size: .78rem; }
-  body.in-race .chatbar .cbpanel { max-height: 70vh; overflow: auto; }
+  body.in-race .chatbar:not(.open) { bottom: auto; top: calc(100px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+  body.in-race .chatbar:not(.open) .cbline { width: 46px; height: 46px; opacity: .85; }
+  body.in-race .chatbar.open { left: auto; right: 8px; bottom: 8px; width: min(380px, 60vw); z-index: 70; }
+  body.in-race .chatbar.open .cbpanel { max-height: 70vh; overflow: auto; }
   body.in-race .chatbar .cbpanel .chatlog { max-height: 22vh; }
   body.in-race .trfab { bottom: auto; top: calc(130px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); width: 46px; height: 46px; }
 }
