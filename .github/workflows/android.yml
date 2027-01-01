@@ -111,3 +111,26 @@ jobs:
             📲 Descarga **JuegosConAmigos-1.0.${{ github.run_number }}.apk** desde el móvil e instálala (permite "instalar apps de origen desconocido" si te lo pide).
             En la pantalla de inicio de la app debe poner "Versión 1.0.${{ github.run_number }}".
             Rama: ${{ github.ref_name }} · Commit: ${{ github.sha }}
+
+  # Página de los enlaces de invitación (GitHub Pages): abre la app directamente en la sala.
+  # Si falla (p. ej. Pages sin activar), no afecta a la APK: la app usa la invitación de siempre.
+  invitacion:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4
