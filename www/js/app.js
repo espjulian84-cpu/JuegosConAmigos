@@ -290,7 +290,71 @@ function broadcastRoom() {
     } else S.host.broadcast({ t: 'room', room: r });
   }
   scheduleTimer();
+  saveGame();
   onRoomUpdated();
+}
+
+// ======================================================================
+//  MEMORIA: la partida a medias se guarda sola y se puede seguir al volver
+// ======================================================================
+let saveT = null;
+function saveGame() {
+  const r = S.room;
+  if (S.mode !== 'local' && S.mode !== 'host') return;
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    if (!S.room || S.room !== r) return;
+    const g = r.gameId && r.state && getGame(r.gameId);
+    if (!g || g.realtime) return;
+    if (g.isOver(r.state)) { LS.set('saved', null); return; }
+    LS.set('saved', { mode: S.mode, at: Date.now(), room: r });
+  }, 400);
+}
+function savedGame() {
+  const sv = LS.get('saved', null);
+  if (!sv || !sv.room || !sv.room.gameId || Date.now() - sv.at > 3 * 864e5 || !getGame(sv.room.gameId)) return null;
+  return sv;
+}
+function savedCardHTML() {
+  const sv = savedGame();
+  if (!sv) return '';
+  const g = getGame(sv.room.gameId), r = sv.room;
+  const others = r.players.filter((p) => p.pid !== me.pid).map((p) => esc(p.name)).join(', ');
+  const mins = Math.round((Date.now() - sv.at) / 60000);
+  const ago = mins < 1 ? 'ahora mismo' : mins < 60 ? `hace ${mins} min` : mins < 1440 ? `hace ${Math.round(mins / 60)} h` : `hace ${Math.round(mins / 1440)} días`;
+  return `<div class="card savedcard"><span class="svicon">${g.icon}</span><div class="grow"><b>Partida a medias: ${esc(g.name)}</b><small>${sv.mode === 'local' ? '📱 en este móvil' : '🌐 sala ' + esc(r.code)} · con ${others || 'nadie'} · ${ago}</small></div>
+    <div class="svbtns"><button class="btn c1" data-a="resume">▶ Seguir</button><button class="btn ghost" data-a="dropsave" title="Olvidar">✕</button></div></div>`;
+}
+async function resumeGame() {
+  const sv = savedGame();
+  if (!sv) return;
+  const r = sv.room;
+  r.bolsa = { ...(r.bolsa || {}), [me.pid]: validBolsa(LS.get('bolsa', [])) };
+  const enter = () => {
+    S.room = r;
+    S.screen = 'game'; S.gameNo = r.gameNo; S.ui = {}; S.curtainSeat = null; S.lastV = null; S.lastFx = r.state.fx ? r.state.fx.id : null; S.wasMine = false;
+    S.trFxSeen = r.trFxSeen;
+    broadcastRoom();
+  };
+  if (sv.mode === 'local') { S.mode = 'local'; enter(); toast('▶ ¡Seguimos donde lo dejasteis!'); return; }
+  // sala por internet: se vuelve a abrir con el mismo código si se puede
+  S.screen = 'connecting'; render();
+  let code = r.code;
+  for (let k = 0; k < 4; k++) {
+    try {
+      S.host = await net.hostRoom(code, { onConn: () => {}, onMsg: hostMsg, onClose: hostClose, onError: (e) => console.warn(e) });
+      S.mode = 'host';
+      r.code = code; r.hostPid = me.pid; r.hostV = VERSION;
+      r.players.forEach((p) => { if (!p.bot) p.online = p.pid === me.pid; });
+      keepAwake(true); enter();
+      toast(`▶ Partida recuperada. Tus amigos entran con el código ${code}`);
+      return;
+    } catch (e) {
+      if (e && e.type === 'unavailable-id') { code = randCode(4); continue; }
+      S.screen = 'home'; render(); toast(net.errorText(e)); return;
+    }
+  }
+  S.screen = 'home'; render(); toast('No se pudo recuperar la sala');
 }
 
 // ⚡ Modo frenético: 30 s por jugada en cualquier juego. Si se acaba el tiempo,
@@ -940,6 +1004,7 @@ function homeHTML() {
         <h1>Juegos con Amigos</h1>
         <p>Hasta 6 jugadores, cada uno en su móvil</p>
       </div>
+      ${savedCardHTML()}
       ${S.update ? `<a class="card updcard" href="${S.update.url}" target="_blank" rel="noopener"><span>🆕</span><div class="grow"><b>¡Hay una versión nueva! (${S.update.v})</b><small>Tienes la ${VERSION}. Toca para descargarla e instálala encima.</small></div><span>⬇️</span></a>` : ''}
       <div class="card me">
         <button class="bigavatar" data-a="avatar" title="Cambiar avatar">${avHTML(me)}</button>
@@ -1441,6 +1506,8 @@ function bind() {
       case 'create': createRoom(); break;
       case 'join': joinRoom(app.querySelector('#code').value); break;
       case 'local': startLocal(); break;
+      case 'resume': resumeGame(); break;
+      case 'dropsave': LS.set('saved', null); render(); break;
       case 'avatar': S.modal = { type: 'avatar' }; renderModal(); break;
       case 'uncurtain': S.curtainSeat = getGame(r.gameId).turnOf(r.state); render(); break;
       case 'demoagain': { const id = r.gameId; clearTimeout(S.demo.timer); startDemo(id); break; }
