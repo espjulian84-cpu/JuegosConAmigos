@@ -25,11 +25,17 @@ import robo from './robo.js';
 import desaparecidos from './secuestro.js';
 import expedicion from './expedicion.js';
 import bingo from './bingo.js';
+import generala from './generala.js';
+import mancala from './mancala.js';
+import reversi from './reversi.js';
+import gomoku from './gomoku.js';
+import ahorcado from './ahorcado.js';
+import ppt from './ppt.js';
 
 // Para añadir un juego nuevo: crea su archivo en esta carpeta (mismo formato) y añádelo aquí.
 // "cat" agrupa los juegos en el selector.
 export const GAME_CATS = [['mesa', '🎲 De mesa'], ['clasicos', '♟️ Clásicos'], ['cartas', '🃏 Cartas'], ['fiesta', '🎉 Fiesta y preguntas'], ['misterio', '🕵️ Misterio e investigación']];
-export const GAMES = [parchis, domino, oca, escaleras, ciudad, rumi, flota, muros, memoria, carrera, tres, cuatro, damas, ajedrez, brisca, mentiroso, poker, solitario, palabras, sabelotodo, bingo, stop, dibuja, misterio, robo, desaparecidos, expedicion];
+export const GAMES = [parchis, domino, oca, escaleras, ciudad, generala, rumi, flota, muros, memoria, carrera, tres, cuatro, gomoku, damas, ajedrez, reversi, mancala, brisca, mentiroso, poker, solitario, palabras, sabelotodo, bingo, ahorcado, ppt, stop, dibuja, misterio, robo, desaparecidos, expedicion];
 parchis.teams = 'pairs4';
 domino.teams = 'pairs4';
 carrera.cat = 'fiesta';
