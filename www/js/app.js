@@ -462,7 +462,7 @@ function useTrick(pid, id, to, owner = pid) {
     broadcastRoom();
     return null;
   }
-  const targets = r.players.filter((p) => p.pid !== owner && !p.bot && (to === 'all' || p.pid === to)).map((p) => p.pid);
+  const targets = r.players.filter((p) => p.pid !== owner && (to === 'all' || p.pid === to)).map((p) => p.pid);
   if (!targets.length && S.mode !== 'local') return 'Elige a quién fastidiar';
   bag.splice(k, 1);
   const t = TRASTADAS[id];
@@ -495,7 +495,11 @@ function checkTrickEvents() {
   if (r.trev && r.trev.n !== S.trevSeen) {
     S.trevSeen = r.trev.n;
     const ev = r.trev, t = TRASTADAS[ev.id];
-    const hitsMe = S.mode === 'local' ? true : ev.to.includes(me.pid);
+    const hitsMe = S.mode !== 'local' && ev.to.includes(me.pid);
+    // a las máquinas les atonta: tardan en mover
+    if (S.mode === 'host' || S.mode === 'local') ev.to.forEach((pid) => { const p = r.players.find((x) => x.pid === pid); if (p && p.bot) { S.dazed = S.dazed || {}; S.dazed[pid] = Date.now() + ev.dur * 1000; } });
+    // en un solo móvil, la trastada espera a que le toque a la víctima
+    if (S.mode === 'local') { S.trPending = S.trPending || {}; ev.to.forEach((pid) => { const p = r.players.find((x) => x.pid === pid); if (p && !p.bot) S.trPending[pid] = { id: ev.id, dur: ev.dur, from: ev.from }; }); }
     if (ev.bounce && ev.bounce.length) {
       const bn = ev.bounce.map(nameOf).join(', ');
       if (ev.from === me.pid || S.mode === 'local') toast(`🛡️ ¡REBOTE! ${bn} tenía escudo y la trastada ${S.mode === 'local' ? 'rebota' : 'te cae a ti'} ${t.e}`);
@@ -504,7 +508,7 @@ function checkTrickEvents() {
       sound.play('special');
       if (hitsMe) { applyTrastada(ev.id, ev.dur); if (navigator.vibrate) navigator.vibrate([80, 40, 80]); }
     } else if (hitsMe) { applyTrastada(ev.id, ev.dur); sound.play('bad'); if (navigator.vibrate) navigator.vibrate([80, 40, 80]); toast(`${t.e} ¡${nameOf(ev.from)} te ha hecho una trastada: ${t.n}!`); }
-    else if (ev.from === me.pid) toast(`😈 ¡Trastada enviada! ${t.e} ${t.n}`);
+    else if (ev.from === me.pid || S.mode === 'local') toast(`😈 ¡Trastada para ${ev.all ? 'todos' : ev.to.map(nameOf).join(', ')}! ${t.e} ${t.n}${S.mode === 'local' ? ' (le saltará en su turno)' : ''}`);
     else toast(`${t.e} ${nameOf(ev.from)} le hace una trastada a ${ev.all ? 'todos' : ev.to.map(nameOf).join(', ')}`);
     if (S.screen === 'game') renderGame(fx.snapshot(document.getElementById('board')));
   }
@@ -523,12 +527,27 @@ function trickBtnHTML(r) {
 }
 // las máquinas también usan sus trastadas de vez en cuando
 let botTrickAt = 0;
+// un solo móvil: aplica la trastada pendiente cuando coge el móvil la víctima
+function localTrickTurn() {
+  const r = S.room;
+  if (S.mode !== 'local' || !S.trPending || !r.state || !r.gameId) return;
+  const g = getGame(r.gameId);
+  if (g.realtime || g.isOver(r.state)) return;
+  const seat = g.turnOf(r.state);
+  const pid = seat != null && r.seats[seat];
+  const pe = pid && S.trPending[pid];
+  if (!pe) return;
+  delete S.trPending[pid];
+  const p = r.players.find((x) => x.pid === pid);
+  setTimeout(() => { applyTrastada(pe.id, pe.dur); sound.play('bad'); if (navigator.vibrate) navigator.vibrate([80, 40, 80]); toast(`${TRASTADAS[pe.id].e} ¡${esc(p ? p.name : '')}, te toca con trastada: ${TRASTADAS[pe.id].n}!`); }, 900);
+}
+
 function botTricks() {
   const r = S.room;
   if (!r || !r.bolsa || !r.state || (S.mode !== 'host' && S.mode !== 'local')) return;
   if (Date.now() < botTrickAt) return;
   botTrickAt = Date.now() + 15000 + Math.random() * 25000;
-  const humans = r.players.filter((p) => !p.bot && p.online !== false);
+  const humans = r.players.filter((p) => !p.bot && p.online !== false && (r.seats || []).includes(p.pid));
   for (const p of r.players) {
     const bag = r.bolsa[p.pid];
     if (p.bot && bag && bag.includes('escudo') && r.gameId) { useTrick(p.pid, 'escudo', 'self'); continue; }
@@ -669,6 +688,7 @@ async function reconnect() {
 
 function leave(silent) {
   clearTrastadas();
+  S.trPending = null; S.dazed = null;
   S.giftSeen = undefined; S.trevSeen = undefined;
   if (S.mode === 'host') { try { S.host.broadcast({ t: 'bye' }); } catch {} setTimeout(() => S.host && S.host.close(), 300); }
   if (S.mode === 'client' && S.conn) S.conn.close();
@@ -747,6 +767,7 @@ function onRoomUpdated() {
   setTimeout(botTick, 0);
   checkTrickEvents();
   if (r.gameId && r.state) botTricks();
+  localTrickTurn();
   if (r.teamDraw && r.teamDraw !== S.teamDrawSeen) { if (S.teamDrawSeen != null || S.mode === 'host' || S.mode === 'local') setTimeout(showTeamDraw, 50); S.teamDrawSeen = r.teamDraw; }
   const rg = r.gameId && r.state && getGame(r.gameId);
   if (rg && rg.realtime) {
@@ -834,7 +855,9 @@ function botTick() {
     const key = gameNo + ':' + t;
     if (S.botBusy[key]) return;
     S.botBusy[key] = true;
-    const base = g.botDelay ? g.botDelay(r.state, t) : (r.state.rollId === r.state.v ? 1900 : 1100);
+    let base = g.botDelay ? g.botDelay(r.state, t) : (r.state.rollId === r.state.v ? 1900 : 1100);
+    const dz = S.dazed && S.dazed[r.seats[t]];
+    if (dz && dz > Date.now()) base += dz - Date.now();
     setTimeout(() => {
       S.botBusy[key] = false;
       const cur = S.room;
@@ -1420,12 +1443,12 @@ function renderModal() {
   } else if (m.type === 'tricks') {
     const r = S.room;
     const owners = myTrickOwners(r);
-    const tgtSel = m.sel ? r.players.filter((p) => p.pid !== m.sel.owner && !p.bot) : [];
+    const tgtSel = m.sel ? r.players.filter((p) => p.pid !== m.sel.owner && (r.seats || []).includes(p.pid)) : [];
     d.innerHTML = `<div class="sheet trsheet"><h3>😈 Tus trastadas</h3>
       ${m.sel ? `<div class="trpicked">${TRASTADAS[m.sel.id].e} <b>${TRASTADAS[m.sel.id].n}</b><small>${TRASTADAS[m.sel.id].d} · ${TRASTADAS[m.sel.id].s} s</small></div>
-        <p class="hint center">¿A quién se la haces?</p>
+        <p class="hint center">¿A quién se la haces?${S.mode === 'local' ? ' Le saltará cuando le toque a él.' : ''}</p>
         <div class="stack">${tgtSel.map((p) => `<button class="btn big c3" data-to="${esc(p.pid)}">${avHTML(p)} ${esc(p.name)}</button>`).join('')}
-        ${tgtSel.length > 1 ? '<button class="btn big c1" data-to="all">😈 ¡A todos!</button>' : ''}${S.mode === 'local' && !tgtSel.length ? '<button class="btn big c1" data-to="all">😈 ¡Lanzarla!</button>' : ''}
+        ${tgtSel.length > 1 ? '<button class="btn big c1" data-to="all">😈 ¡A todos!</button>' : ''}
         <button class="btn" data-back>⬅️ Otra trastada</button></div>`
       : `${owners.map((o) => `<div class="trown">${owners.length > 1 ? `<div class="trwho">${avHTML(o.p)} ${esc(o.p.name)}</div>` : ''}
         <div class="trgrid">${(r.bolsa[o.p.pid] || []).map((id) => `<button class="trbtn" data-use="${id}" data-owner="${esc(o.p.pid)}"><span>${TRASTADAS[id].e}</span><b>${TRASTADAS[id].n}</b><small>${TRASTADAS[id].d}</small><em>${TRASTADAS[id].def ? '🤫 secreto' : TRASTADAS[id].s + ' s'}</em></button>`).join('') || '<p class="hint">Sin trastadas todavía</p>'}</div></div>`).join('')}
@@ -1461,7 +1484,7 @@ function renderModal() {
       ${sec('trastadas', '😈 Trastadas', `<p>Son ventajas para fastidiar la pantalla de los demás unos segundos. Ellos siguen jugando… pero casi sin ver, así que es fácil equivocarse. <b>Los botones siguen en su sitio</b>.</p>
         <ul><li><b>Cómo se consiguen</b>: solo con jugadas buenas y con algo de suerte (comer una ficha, meterla en casa, cantar las cuarenta, un bazón, resolver el ahorcado, ganar en juegos cortos…). Jugar mucho no da trastadas. Como mucho, una cada minuto y medio.</li>
         <li><b>Máximo ${MAX_BOLSA}</b>. Se guardan en tu móvil para <b>usarlas en cualquier juego y momento</b>.</li>
-        <li>Pulsa el botón <b>😈</b> de abajo a la izquierda, elige la trastada y a quién (o <b>a todos</b>).</li>
+        <li>Pulsa el botón <b>😈</b> de abajo a la izquierda, elige la trastada y a quién (o <b>a todos</b>). Jugando en un solo móvil, le salta cuando le toca a él; a la máquina la deja atontada y tarda en mover.</li>
         <li>Arriba verás la barra <b>😈 Trastadas</b> con cuántas tiene cada jugador.</li></ul>
         <div class="gdlist">${Object.values(TRASTADAS).map((t) => `<div><span>${t.e}</span><b>${t.n}</b><small>${t.d}${t.def ? '' : ` · ${t.s} s`}</small></div>`).join('')}</div>`)}
       ${sec('escudo', '🛡️ Escudo rebote (secreto)', `<p>Es la trastada defensiva. <b>Nadie sabe que la tienes</b>: no sale en la barra de los demás.</p>
