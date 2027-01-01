@@ -1500,3 +1500,61 @@ body[data-screen="game"]:has(.mgame) { background: radial-gradient(ellipse at to
 .eboard .esvg:not(.enums) { transition: opacity .25s; }
 .eboard.peek .esvg:not(.enums) { opacity: .12; }
 .epeekbtn { display: block; margin: 6px 0 0 auto; position: relative; z-index: 6; border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: .8rem; font-weight: 800; background: rgba(255,255,255,.92); color: #5c3d2e; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+
+/* ===== Dedos grandes: botones más grandes y más separados para no pulsar dos a la vez ===== */
+.row, .joinrow, .actions, .ractions, .endbar, .tdraw, .podium, .lplayers { gap: 12px; }
+.btn { min-height: 46px; }
+.btn.small { min-height: 40px; padding: 9px 14px; }
+.iconbtn { width: 46px; height: 46px; }
+.topbar { gap: 10px; }
+.hand, .brhand, .pkmycards { gap: 12px; }
+.pkactions, .pkraise, .dbopts, .sbopts, .stopform { gap: 11px; }
+.dbtools, .seg, .chips, .tags { gap: 9px; }
+.mgrid { gap: 11px; }
+.t3board { gap: 11px; }
+.c4board, .c4cols { gap: 7px; }
+.soltab { gap: 6px; }
+.emogrid { gap: 8px; }
+.avgrid { gap: 11px; }
+.sbopt { padding: 13px 12px; }
+.rrack { gap: 8px; row-gap: 10px; }
+.rrack .rtile { --tw: 40px; }
+.wrackrow { gap: 8px; }
+.wrack { gap: 6px; }
+.lhand { padding-left: 14px; row-gap: 12px; }
+.lcard { margin-left: -14px; }
+.gamepick { gap: 10px !important; }
+/* casilla o botón que se acaba de tocar: se ve claramente cuál ha sido */
+.tapflash { animation: tapflash .35s ease-out; }
+@keyframes tapflash { 0% { filter: brightness(1.5); } 100% { filter: none; } }
+.wprev.wait { background: rgba(255,255,255,.9); color: #5f3dc4; }
+.wprev { font-size: .95rem; padding: 8px 12px; }
+
+/* ===== Bingo ===== */
+.bgtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255,255,255,.14); border-radius: 20px; padding: 10px 12px; margin: 4px 0 6px; }
+.bgnow { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bgcall { color: #fff; display: grid; gap: 2px; font-size: 1.05rem; min-width: 0; }
+.bgcall b { display: block; } .bgcall b::first-letter { text-transform: uppercase; }
+.bgcall small { opacity: .85; font-size: .8rem; }
+.bgball { --bc: #e8590c; display: inline-grid; place-items: center; border-radius: 50%; font-weight: 900; color: #222; flex: none;
+  background: radial-gradient(circle at 50% 50%, #fff 0 46%, var(--bc) 47%); box-shadow: inset -4px -6px 0 rgba(0,0,0,.18), 0 4px 10px rgba(0,0,0,.3); }
+.bgball.big { width: 74px; height: 74px; font-size: 1.9rem; }
+.bgball.sm { width: 34px; height: 34px; font-size: .9rem; }
+.bgball.wait { --bc: #868e96; color: #868e96; }
+.bgball.b0 { --bc: #e03131; } .bgball.b1 { --bc: #f76707; } .bgball.b2 { --bc: #f59f00; } .bgball.b3 { --bc: #37b24d; } .bgball.b4 { --bc: #1c7ed6; }
+.bgball.b5 { --bc: #7048e8; } .bgball.b6 { --bc: #d6336c; } .bgball.b7 { --bc: #0ca678; } .bgball.b8 { --bc: #495057; }
+.bgrecent { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
+.bgcard { background: #fff; border-radius: 16px; padding: 8px; margin: 8px 0; border: 4px solid var(--pc); box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+.bgcardn { font-weight: 800; font-size: .8rem; color: var(--pc); margin: 0 0 4px 4px; }
+.bggrid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px; }
+.bgc { aspect-ratio: 1; border: 0; border-radius: 10px; background: #fff4e6; color: #222; font-weight: 900; font-size: clamp(.95rem, 4.6vw, 1.3rem); display: grid; place-items: center; padding: 0; position: relative; box-shadow: inset 0 -3px 0 rgba(0,0,0,.08); }
+.bgc.empty { background: repeating-linear-gradient(45deg, #f1f3f5 0 5px, #e9ecef 5px 10px); box-shadow: none; }
+.bgc.on { background: radial-gradient(circle, var(--pc) 0 60%, #fff4e6 62%); color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.bgc.out { box-shadow: 0 0 0 3px #ffd43b inset; animation: pulse 1s infinite; }
+.bgc.last { outline: 3px solid #ffd43b; outline-offset: 1px; }
+.bgclaim { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+.bgtools { justify-content: center; margin: 8px 0; }
+.bgall { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; background: rgba(255,255,255,.14); border-radius: 14px; padding: 8px; margin: 6px 0; }
+.bgall span { text-align: center; font-size: .8rem; font-weight: 800; color: rgba(255,255,255,.45); border-radius: 6px; padding: 3px 0; }
+.bgall span.on { background: #fff; color: #222; }
+.bgall span.last { background: #ffd43b; }

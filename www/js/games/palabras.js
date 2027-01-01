@@ -302,7 +302,7 @@ export default {
     }
     return { type: 'pass' };
   },
-  botDelay: () => 1800,
+  botDelay: () => 3200, // un poco de calma para que dé tiempo a ir probando palabras
 
   demo() {
     const s = this.setup(2, { options: { size: 11 } });
@@ -323,10 +323,13 @@ export default {
     const me = ctx.mySeat;
     const myTurn = !s.over && me === s.turn;
     const ui = ctx.ui;
+    if (ui.wzoom == null) ui.wzoom = (typeof innerWidth === 'number' ? innerWidth : 999) < 560; // en el móvil, tablero ampliado de entrada
     const rack = me != null && s.racks[me] ? s.racks[me].filter(Boolean) : [];
     const canPlan = !s.over && rack.length > 0; // se puede ir probando aunque no sea tu turno
     if (ui.wSeat !== me) { ui.wSeat = me; ui.pl = []; ui.order = []; ui.sel = null; ui.swap = null; }
+    const bumped = (ui.pl || []).some((p) => rack.some((t) => t.id === p.id) && s.board[p.r * S + p.c]);
     ui.pl = (ui.pl || []).filter((p) => rack.some((t) => t.id === p.id) && !s.board[p.r * S + p.c]);
+    if (bumped) ctx.toast('↩️ Han jugado donde probabas: esas letras vuelven a tu atril');
     ui.order = (ui.order || []).filter((id) => rack.some((t) => t.id === id));
     rack.forEach((t) => { if (!ui.order.includes(t.id)) ui.order.push(t.id); });
     if (ui.sel != null && !rack.some((t) => t.id === ui.sel && !ui.pl.some((p) => p.id === t.id))) ui.sel = null;
@@ -357,14 +360,16 @@ export default {
     let status;
     if (s.over) status = s.tie ? '🤝 ¡Empate!' : `🏆 ¡Gana ${ctx.winnerName(s.winner)}!`;
     else if (myTurn) status = ui.swap ? '🔄 Toca las letras que quieres cambiar' : ui.sel != null ? '👇 Toca una casilla del tablero para poner la letra' : '👉 ¡Te toca! Toca una letra y luego una casilla';
-    else status = `Turno de <b>${esc(ctx.players[s.turn])}</b>${canPlan ? ' · <small>mientras, ve probando palabras 🧩</small>' : ''}`;
+    else status = `Turno de <b>${esc(ctx.players[s.turn])}</b>${canPlan ? (ui.sel != null ? ' · 👇 <small>toca una casilla para probar</small>' : ' · <small>tú ve probando 🧩</small>') : ''}`;
     let preview = '';
     if (canPlan && ev) {
       preview = !myTurn && ev.ok
-        ? `<div class="wprev ok">🧩 Ensayo: ${ev.words.map((x) => `<b>${up(x.w)}</b> ${x.pts}`).join(' · ')}${ev.bingo ? ' · 🎉 +50' : ''} = <b>${ev.score} puntos</b> <small>(podrás jugarla en tu turno)</small></div>`
+        ? `<div class="wprev ok">✅ <b>¡Vale!</b> ${ev.words.map((x) => `<b>${up(x.w)}</b> ${x.pts}`).join(' · ')}${ev.bingo ? ' · 🎉 +50' : ''} = <b>${ev.score} puntos</b> <small>(déjala puesta y juégala cuando te toque)</small></div>`
         : ev.ok
         ? `<div class="wprev ok">✅ ${ev.words.map((x) => `<b>${up(x.w)}</b> ${x.pts}`).join(' · ')}${ev.bingo ? ' · 🎉 +50' : ''} = <b>${ev.score} puntos</b>${dictReady() ? '' : ' <small>(📖 cargando diccionario…)</small>'}</div>`
-        : `<div class="wprev bad">⚠️ ${esc(ev.err)}</div>`;
+        : `<div class="wprev bad">❌ <b>No vale:</b> ${esc(ev.err)}</div>`;
+    } else if (canPlan && !myTurn) {
+      preview = '<div class="wprev wait">🧩 Mientras esperas, <b>prueba palabras</b>: toca una letra y luego una casilla. Te digo al momento si vale y cuántos puntos da.</div>';
     }
     let btns = '';
     if (myTurn) {

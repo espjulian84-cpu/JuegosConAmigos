@@ -1313,6 +1313,43 @@ window.addEventListener('popstate', () => {
   else if (S.tab !== 'play') { S.tab = 'play'; render(); }
 });
 
+// Ayuda para dedos grandes: si un toque cae justo al lado de una casilla o botón del tablero
+// (en el hueco entre dos), cuenta para el más cercano; y dos toques casi a la vez en cosas
+// distintas no se cuentan como dos jugadas.
+(function tapAssist() {
+  const R = 24; // px de tolerancia alrededor de cada casilla
+  let last = { t: 0, el: null };
+  const clickable = (el, stop) => { for (let e = el; e && e !== stop; e = e.parentElement) if (e.onclick || e.tagName === 'A' || e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' || e.tagName === 'SELECT' || e.tagName === 'LABEL' || e.tagName === 'CANVAS') return e; return null; };
+  document.addEventListener('click', (ev) => {
+    const board = document.getElementById('board');
+    if (!board || !ev.isTrusted || !board.contains(ev.target) || board.querySelector('canvas')) return;
+    let hit = clickable(ev.target, document.body);
+    const now = performance.now();
+    if (hit && board.contains(hit)) {
+      if (now - last.t < 260 && last.el && last.el !== hit) { ev.stopPropagation(); ev.preventDefault(); return; }
+      last = { t: now, el: hit };
+      return;
+    }
+    if (hit) return; // un contenedor con su propio manejador
+    const x = ev.clientX, y = ev.clientY;
+    let best = null, bd = R + 1;
+    board.querySelectorAll('button, [data-i], [data-cell], [data-k], [data-c], [data-to]').forEach((el) => {
+      if (!el.onclick || el.disabled) return;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+      const d = Math.hypot(dx, dy);
+      if (d < bd) { bd = d; best = el; }
+    });
+    if (!best) return;
+    ev.stopPropagation(); ev.preventDefault();
+    if (now - last.t < 260 && last.el !== best) return;
+    last = { t: now, el: best };
+    best.classList.add('tapflash'); setTimeout(() => best.isConnected && best.classList.remove('tapflash'), 400);
+    best.click();
+  }, true);
+})();
+
 // Enlace de invitación (?sala=CODE): ir directo a unirse
 render();
 if (params.get('sala') && me.name && !TEST) joinRoom(params.get('sala'));
