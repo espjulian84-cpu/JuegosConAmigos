@@ -15,6 +15,7 @@ export const TRASTADAS = {
   apagon: { e: '🔦', n: 'Apagón', d: 'Pantalla a oscuras con una linterna pequeñita', s: 10 },
   mareo: { e: '🌀', n: 'Mareo', d: 'La pantalla gira y se balancea', s: 10 },
   burbujas: { e: '🫧', n: 'Burbujas', d: 'Se llena de pompas de jabón', s: 15 },
+  escudo: { e: '🛡️', n: 'Escudo rebote', d: 'Secreto: actívalo y la próxima trastada que te tiren en esta partida rebota y le cae al que la tiró', s: 0, def: true },
 };
 const IDS = Object.keys(TRASTADAS);
 export const randomTrastada = () => IDS[Math.floor(Math.random() * IDS.length)];
